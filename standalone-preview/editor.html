@@ -87,14 +87,28 @@
 
     <!-- 2. 문항 리스트 편집 영역 -->
     <div class="flex items-center justify-between mb-4">
-      <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
-        <span class="text-emerald-700">📋</span> 전체 설문 문항 편집
-      </h2>
-      <span class="text-xs text-slate-500 font-medium" id="question-count-badge">총 26개 문항</span>
+      <div class="flex items-center gap-3">
+        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+          <span class="text-emerald-700">📋</span> 전체 설문 문항 편집
+        </h2>
+        <span class="text-xs bg-slate-200 text-slate-700 font-bold px-2.5 py-0.5 rounded-full" id="question-count-badge">총 26개 문항</span>
+      </div>
+      <button type="button" onclick="addNewQuestionAtEnd()" class="px-4 py-2 text-xs font-bold text-white bg-[#087768] hover:bg-[#065e52] rounded-xl shadow-sm transition flex items-center gap-1.5">
+        <span>➕ 새 문항 추가</span>
+      </button>
     </div>
 
-    <div id="questions-editor-list" class="space-y-6">
+    <div id="questions-editor-list" class="space-y-6 mb-8">
       <!-- JavaScript로 동적 렌더링 -->
+    </div>
+
+    <!-- 맨 하단 문항 추가 버튼 블록 -->
+    <div class="mb-12 p-6 bg-emerald-50/60 border-2 border-dashed border-emerald-300 rounded-2xl text-center hover:bg-emerald-50 transition cursor-pointer" onclick="addNewQuestionAtEnd()">
+      <div class="flex items-center justify-center gap-2 text-[#087768] font-bold text-sm">
+        <span class="text-xl">➕</span>
+        <span>설문 맨 끝에 새로운 문항 추가하기</span>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">클릭하시면 새 문항이 생성되며, 질문 유형 및 소속 단계를 자유롭게 지정할 수 있습니다.</p>
     </div>
 
     <!-- 하단 저장 플로팅 바 -->
@@ -160,61 +174,151 @@
 
       editorQuestions.forEach((q, qIdx) => {
         const card = document.createElement("div");
-        card.className = "bg-white border border-slate-200 rounded-2xl p-6 shadow-sm";
+        card.id = `q-card-${qIdx}`;
+        card.className = "bg-white border border-slate-200 rounded-2xl p-6 shadow-sm transition-all hover:border-slate-300";
 
         let optionsHtml = "";
-        if (q.options && q.options.length > 0) {
+        if (q.type === 'single' || q.type === 'multi') {
+          const opts = Array.isArray(q.options) ? q.options : [];
           optionsHtml = `
             <div class="mt-4 pt-4 border-t border-slate-100">
               <div class="flex items-center justify-between mb-2">
-                <label class="text-xs font-bold text-slate-600">선택지 목록 (보기)</label>
-                <button type="button" class="text-xs font-semibold text-[#087768] hover:underline" onclick="addOption(${qIdx})">+ 선택지 추가</button>
+                <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <span>선택지 목록 (보기)</span>
+                  <span class="text-[11px] font-normal text-slate-400">총 ${opts.length}개</span>
+                </label>
+                <button type="button" class="text-xs font-bold text-[#087768] hover:text-[#065e52] hover:underline flex items-center gap-1" onclick="addOption(${qIdx})">
+                  <span>+ 선택지 추가</span>
+                </button>
               </div>
               <div class="space-y-2">
-                ${q.options.map((opt, optIdx) => `
+                ${opts.length === 0 ? `
+                  <div class="p-3 bg-slate-50 border border-dashed border-slate-200 rounded-lg text-center text-xs text-slate-400">
+                    선택지가 없습니다. 우측 상단의 <strong>[+ 선택지 추가]</strong>를 눌러 보기를 등록하세요.
+                  </div>
+                ` : opts.map((opt, optIdx) => `
                   <div class="flex items-center gap-2">
-                    <span class="text-xs text-slate-400 font-mono w-5">${optIdx + 1}.</span>
-                    <input type="text" class="flex-1 p-2 border border-slate-200 rounded-lg text-sm outline-none focus:border-[#087768]" value="${opt.replace(/"/g, '&quot;')}" oninput="updateOption(${qIdx}, ${optIdx}, this.value)" />
-                    <button type="button" class="text-slate-400 hover:text-red-500 p-1.5 text-sm" onclick="removeOption(${qIdx}, ${optIdx})">✕</button>
+                    <span class="text-xs text-slate-400 font-mono w-5 text-right">${optIdx + 1}.</span>
+                    <input type="text" class="flex-1 p-2 border border-slate-200 rounded-lg text-sm outline-none focus:border-[#087768]" value="${opt.replace(/"/g, '&quot;')}" oninput="updateOption(${qIdx}, ${optIdx}, this.value)" placeholder="선택지 내용 입력" />
+                    <button type="button" class="text-slate-400 hover:text-red-500 p-1.5 text-sm" onclick="removeOption(${qIdx}, ${optIdx})" title="이 보기 삭제">✕</button>
                   </div>
                 `).join("")}
               </div>
             </div>
           `;
+        } else if (q.type === 'text') {
+          optionsHtml = `
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5 text-xs text-slate-600">
+                <span class="text-base">✍️</span>
+                <span><strong>주관식 서술형 문항</strong>: 설문 화면에서 고객이 자유롭게 텍스트를 입력할 수 있는 입력 필드가 자동으로 표시됩니다.</span>
+              </div>
+            </div>
+          `;
+        } else if (q.type === 'score') {
+          optionsHtml = `
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5 text-xs text-slate-600">
+                <span class="text-base">⭐</span>
+                <span><strong>만족도 점수 문항</strong>: 0점부터 10점까지 선택 가능한 NPS 평가 버튼 매트릭스가 표시됩니다.</span>
+              </div>
+            </div>
+          `;
+        } else if (q.type === 'phone') {
+          optionsHtml = `
+            <div class="mt-4 pt-4 border-t border-slate-100">
+              <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex items-center gap-2.5 text-xs text-slate-600">
+                <span class="text-base">📱</span>
+                <span><strong>휴대전화 번호 문항</strong>: 010-XXXX-XXXX 형식으로 자동 검증 및 하이픈이 삽입되는 입력창이 표시됩니다.</span>
+              </div>
+            </div>
+          `;
         }
 
+        const isFirst = qIdx === 0;
+        const isLast = qIdx === editorQuestions.length - 1;
+
         card.innerHTML = `
-          <div class="flex items-center justify-between mb-3">
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-black text-xs rounded">${q.id}</span>
-              <span class="text-xs font-semibold text-slate-400">[유형: ${q.type}]</span>
+          <!-- 상단 툴바: 문항 번호, ID, 섹션, 유형 & 위치 이동, 삭제 버튼 -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-black text-slate-400 bg-slate-100 px-2 py-1 rounded">#${qIdx + 1}</span>
+              
+              <div class="flex items-center gap-1" title="문항 고유 ID (예: Q1, Q2, Q28 등)">
+                <span class="text-[11px] font-bold text-slate-400">ID:</span>
+                <input type="text" class="w-20 px-2 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 font-mono font-black text-xs rounded focus:bg-white focus:border-[#087768] outline-none" value="${q.id}" onchange="updateId(${qIdx}, this.value)" />
+              </div>
+
+              <!-- 소속 섹션(단계) 선택 -->
+              <select class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 rounded-lg px-2.5 py-1 outline-none focus:border-[#087768] cursor-pointer" onchange="updateSection(${qIdx}, this.value)" title="이 문항이 속할 설문 단계를 변경할 수 있습니다.">
+                ${SECTION_TITLES.map((st, sIdx) => `
+                  <option value="${sIdx}" ${q.section === sIdx ? 'selected' : ''}>${sIdx + 1}단계: ${st}</option>
+                `).join('')}
+              </select>
+
+              <!-- 질문 유형 선택 -->
+              <select class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 rounded-lg px-2.5 py-1 outline-none focus:border-[#087768] cursor-pointer" onchange="updateType(${qIdx}, this.value)" title="질문 응답 형태를 변경합니다.">
+                <option value="single" ${q.type === 'single' ? 'selected' : ''}>단일 선택 (라디오)</option>
+                <option value="multi" ${q.type === 'multi' ? 'selected' : ''}>복수 선택 (체크박스)</option>
+                <option value="text" ${q.type === 'text' ? 'selected' : ''}>주관식 서술형</option>
+                <option value="score" ${q.type === 'score' ? 'selected' : ''}>만족도 점수 (0~10점)</option>
+                <option value="phone" ${q.type === 'phone' ? 'selected' : ''}>휴대전화 번호</option>
+              </select>
             </div>
-            <label class="flex items-center gap-1.5 text-xs text-slate-600 font-medium cursor-pointer">
-              <input type="checkbox" ${q.required ? "checked" : ""} class="accent-[#087768] rounded" onchange="toggleRequired(${qIdx}, this.checked)" />
-              필수 응답
-            </label>
+
+            <!-- 우측 액션: 필수 응답 여부, 위치 이동(▲▼), 문항 삭제 -->
+            <div class="flex items-center gap-2.5">
+              <label class="flex items-center gap-1.5 text-xs text-slate-600 font-semibold cursor-pointer select-none">
+                <input type="checkbox" ${q.required ? "checked" : ""} class="accent-[#087768] rounded" onchange="toggleRequired(${qIdx}, this.checked)" />
+                <span>필수</span>
+              </label>
+
+              <!-- 순서/위치 변경 버튼 -->
+              <div class="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                <button type="button" class="px-2 py-1 text-xs font-bold rounded ${isFirst ? 'text-slate-300 cursor-not-allowed' : 'text-slate-700 hover:bg-white hover:text-[#087768] shadow-sm'}" ${isFirst ? 'disabled' : ''} onclick="moveQuestionUp(${qIdx})" title="이 문항을 한 단계 위로 이동">
+                  ▲ 위로
+                </button>
+                <button type="button" class="px-2 py-1 text-xs font-bold rounded ${isLast ? 'text-slate-300 cursor-not-allowed' : 'text-slate-700 hover:bg-white hover:text-[#087768] shadow-sm'}" ${isLast ? 'disabled' : ''} onclick="moveQuestionDown(${qIdx})" title="이 문항을 한 단계 아래로 이동">
+                  ▼ 아래로
+                </button>
+              </div>
+
+              <!-- 문항 삭제 버튼 -->
+              <button type="button" class="px-2.5 py-1 text-xs font-bold rounded-lg bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 transition flex items-center gap-1" onclick="removeQuestion(${qIdx})" title="이 문항 전체 삭제">
+                <span>🗑️ 삭제</span>
+              </button>
+            </div>
           </div>
 
+          <!-- 질문 본문 편집 -->
           <div class="grid gap-3">
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">질문 제목</label>
-              <textarea class="w-full p-2.5 border border-slate-200 rounded-lg text-sm font-semibold outline-none focus:border-[#087768] min-h-[50px]" oninput="updateTitle(${qIdx}, this.value)">${q.title}</textarea>
+              <label class="block text-xs font-bold text-slate-700 mb-1">질문 제목</label>
+              <textarea class="w-full p-2.5 border border-slate-200 rounded-lg text-sm font-semibold outline-none focus:border-[#087768] min-h-[50px]" oninput="updateTitle(${qIdx}, this.value)" placeholder="질문 내용을 입력하세요">${q.title}</textarea>
             </div>
 
             <div>
-              <label class="block text-xs font-bold text-slate-600 mb-1">하단 힌트 / 보충 안내문 (선택사항)</label>
+              <label class="block text-xs font-bold text-slate-700 mb-1">하단 힌트 / 보충 안내문 (선택사항)</label>
               <input type="text" class="w-full p-2 border border-slate-200 rounded-lg text-xs text-slate-600 outline-none focus:border-[#087768]" value="${(q.hint || '').replace(/"/g, '&quot;')}" placeholder="힌트가 없으면 비워두세요" oninput="updateHint(${qIdx}, this.value)" />
             </div>
 
             ${q.type === 'multi' ? `
               <div class="flex items-center gap-3">
-                <label class="text-xs font-bold text-slate-600">최대 선택 가능 개수:</label>
+                <label class="text-xs font-bold text-slate-700">최대 선택 가능 개수:</label>
                 <input type="number" min="1" max="10" class="w-20 p-1.5 border border-slate-200 rounded-lg text-xs outline-none focus:border-[#087768]" value="${q.max || ''}" placeholder="무제한" oninput="updateMax(${qIdx}, this.value)" />
-                <span class="text-xs text-slate-400">비워두면 무제한 복수 선택</span>
+                <span class="text-xs text-slate-400">비워두면 무제한 복수 선택 가능</span>
               </div>
             ` : ''}
 
             ${optionsHtml}
+          </div>
+
+          <!-- 하단 카드 안내 & 바로 아래 문항 삽입 버튼 -->
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-400">
+            <span>위치: 전체 ${editorQuestions.length}개 중 ${qIdx + 1}번째 문항 (${q.section + 1}단계: ${SECTION_TITLES[q.section] || ''})</span>
+            <button type="button" class="text-xs font-bold text-[#087768] hover:text-[#065e52] hover:underline flex items-center gap-1" onclick="insertQuestionAfter(${qIdx})">
+              <span>➕ 바로 아래 새 문항 추가</span>
+            </button>
           </div>
         `;
 
@@ -222,7 +326,112 @@
       });
     }
 
-    // 변경 헬퍼 함수들
+    // 질문 추가/삭제/위치변경 헬퍼 함수들
+    window.generateNextQuestionId = () => {
+      let maxNum = 0;
+      editorQuestions.forEach(q => {
+        const m = String(q.id).match(/^Q(\d+)/i);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (n > maxNum) maxNum = n;
+        }
+      });
+      return `Q${maxNum + 1}`;
+    };
+
+    window.updateId = (idx, val) => {
+      const clean = val.trim();
+      if (!clean) {
+        alert("문항 ID는 비워둘 수 없습니다.");
+        renderEditor();
+        return;
+      }
+      editorQuestions[idx].id = clean;
+    };
+
+    window.updateSection = (idx, secVal) => {
+      editorQuestions[idx].section = parseInt(secVal, 10);
+      renderEditor();
+    };
+
+    window.updateType = (idx, newType) => {
+      editorQuestions[idx].type = newType;
+      if (newType === "single" || newType === "multi") {
+        if (!editorQuestions[idx].options || editorQuestions[idx].options.length === 0) {
+          editorQuestions[idx].options = ["선택지 1", "선택지 2", "선택지 3"];
+        }
+      }
+      renderEditor();
+    };
+
+    window.moveQuestionUp = (idx) => {
+      if (idx <= 0) return;
+      const temp = editorQuestions[idx];
+      editorQuestions[idx] = editorQuestions[idx - 1];
+      editorQuestions[idx - 1] = temp;
+      renderEditor();
+      setTimeout(() => {
+        document.getElementById(`q-card-${idx - 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    };
+
+    window.moveQuestionDown = (idx) => {
+      if (idx >= editorQuestions.length - 1) return;
+      const temp = editorQuestions[idx];
+      editorQuestions[idx] = editorQuestions[idx + 1];
+      editorQuestions[idx + 1] = temp;
+      renderEditor();
+      setTimeout(() => {
+        document.getElementById(`q-card-${idx + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    };
+
+    window.removeQuestion = (idx) => {
+      const q = editorQuestions[idx];
+      const previewTitle = q.title ? (q.title.length > 25 ? q.title.slice(0, 25) + '...' : q.title) : '이 문항';
+      if (confirm(`[${q.id}] "${previewTitle}"\n\n이 문항을 정말 삭제하시겠습니까?\n\n※ 삭제 후 우측 상단의 [🚀 저장 & 즉시 배포]를 누르시면 라이브 사이트에도 반영됩니다.`)) {
+        editorQuestions.splice(idx, 1);
+        renderEditor();
+      }
+    };
+
+    window.addNewQuestionAtEnd = () => {
+      const newId = generateNextQuestionId();
+      const lastSec = editorQuestions.length > 0 ? editorQuestions[editorQuestions.length - 1].section : 0;
+      const newQ = {
+        id: newId,
+        section: lastSec,
+        title: "새로운 질문 제목을 입력해주세요.",
+        type: "single",
+        required: true,
+        options: ["선택지 1", "선택지 2", "선택지 3"]
+      };
+      editorQuestions.push(newQ);
+      renderEditor();
+      setTimeout(() => {
+        const lastIdx = editorQuestions.length - 1;
+        document.getElementById(`q-card-${lastIdx}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    };
+
+    window.insertQuestionAfter = (idx) => {
+      const newId = generateNextQuestionId();
+      const currentSec = editorQuestions[idx].section;
+      const newQ = {
+        id: newId,
+        section: currentSec,
+        title: "새로운 질문 제목을 입력해주세요.",
+        type: "single",
+        required: true,
+        options: ["선택지 1", "선택지 2", "선택지 3"]
+      };
+      editorQuestions.splice(idx + 1, 0, newQ);
+      renderEditor();
+      setTimeout(() => {
+        document.getElementById(`q-card-${idx + 1}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 50);
+    };
+
     window.updateTitle = (idx, val) => { editorQuestions[idx].title = val; };
     window.updateHint = (idx, val) => { editorQuestions[idx].hint = val; };
     window.updateMax = (idx, val) => { editorQuestions[idx].max = val ? parseInt(val, 10) : undefined; };
@@ -234,7 +443,7 @@
     };
     window.addOption = (qIdx) => {
       if (!editorQuestions[qIdx].options) editorQuestions[qIdx].options = [];
-      editorQuestions[qIdx].options.push("새 선택지");
+      editorQuestions[qIdx].options.push(`새 선택지 ${editorQuestions[qIdx].options.length + 1}`);
       renderEditor();
     };
 
