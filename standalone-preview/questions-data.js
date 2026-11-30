@@ -433,7 +433,7 @@ const SURVEY_QUESTIONS = [
     ]
   },
   {
-    "id": "Q21-adult",
+    "id": "Q20-adult",
     "section": 4,
     "title": "현재 일상/가정에서 주로 이용하시는 바디케어나 세탁세제는 어떤 브랜드인가요? 그 브랜드를 고집하시는 이유는 무엇인가요?",
     "type": "text",
