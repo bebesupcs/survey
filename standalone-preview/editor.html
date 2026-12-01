@@ -238,6 +238,91 @@
         const isFirst = qIdx === 0;
         const isLast = qIdx === editorQuestions.length - 1;
 
+        // 노출 조건 상태 계산
+        const cond = q.condition || { type: "none" };
+        const condType = cond.type || "none";
+        let condBadgeHtml = "";
+        if (condType === "baby") {
+          condBadgeHtml = `<span class="px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[11px] rounded-full">👶 육아·출산 전용</span>`;
+        } else if (condType === "adult") {
+          condBadgeHtml = `<span class="px-2 py-0.5 bg-violet-100 text-violet-800 font-bold text-[11px] rounded-full">🧑 성인·일반 전용</span>`;
+        } else if (condType === "brand_changed") {
+          condBadgeHtml = `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[11px] rounded-full">⚡ 브랜드 변경 시</span>`;
+        } else if (condType === "custom") {
+          const valCount = Array.isArray(cond.values) ? cond.values.length : 0;
+          condBadgeHtml = `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[11px] rounded-full">🎯 조건부 (${cond.targetId || '미지정'}${valCount > 0 ? ` · ${valCount}개 보기` : ''})</span>`;
+        }
+
+        // 조건 설정용 선택 가능한 참조 문항 목록 (보기 options가 있는 문항들)
+        const selectableTargets = editorQuestions.filter((item, idx) => idx !== qIdx && Array.isArray(item.options) && item.options.length > 0);
+        const selectedTargetQ = selectableTargets.find(item => item.id === cond.targetId) || selectableTargets[0];
+        const selectedValues = Array.isArray(cond.values) ? cond.values : [];
+
+        let customCondDetailHtml = "";
+        if (condType === "custom") {
+          const targetOpts = selectedTargetQ && Array.isArray(selectedTargetQ.options) ? selectedTargetQ.options : [];
+          customCondDetailHtml = `
+            <div class="mt-2.5 pt-2.5 border-t border-amber-200/70 space-y-2.5">
+              <div class="grid sm:grid-cols-2 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">기준 문항 선택</label>
+                  <select class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#087768]" onchange="updateConditionTarget(${qIdx}, this.value)">
+                    ${selectableTargets.map(tq => {
+                      const shortTitle = (tq.title || "").length > 28 ? tq.title.slice(0, 28) + "..." : (tq.title || "");
+                      return `<option value="${tq.id}" ${selectedTargetQ && selectedTargetQ.id === tq.id ? 'selected' : ''}>[${tq.id}] ${shortTitle.replace(/</g, '&lt;')}</option>`;
+                    }).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-1">노출 방식</label>
+                  <select class="w-full text-xs bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#087768]" onchange="updateConditionOperator(${qIdx}, this.value)">
+                    <option value="in" ${cond.operator !== 'not_in' ? 'selected' : ''}>아래 선택한 보기 중 하나라도 선택 시 노출</option>
+                    <option value="not_in" ${cond.operator === 'not_in' ? 'selected' : ''}>아래 선택한 보기를 선택하지 않았을 때 노출</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1.5">해당 보기 선택 (복수 선택 가능)</label>
+                <div class="flex flex-wrap gap-1.5">
+                  ${targetOpts.map((opt, optIdx) => {
+                    const isChecked = selectedValues.includes(opt);
+                    return `
+                      <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs cursor-pointer transition select-none ${isChecked ? 'bg-emerald-50 border-[#087768] text-[#087768] font-bold' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'}">
+                        <input type="checkbox" class="accent-[#087768]" ${isChecked ? 'checked' : ''} onchange="toggleConditionValue(${qIdx}, ${optIdx}, this.checked)" />
+                        <span>${opt.replace(/</g, '&lt;')}</span>
+                      </label>
+                    `;
+                  }).join('')}
+                </div>
+                ${selectedValues.length === 0 ? `<p class="text-[11px] text-amber-700 mt-1.5">⚠️ 최소 1개 이상의 보기를 체크해야 조건이 적용됩니다.</p>` : ''}
+              </div>
+            </div>
+          `;
+        }
+
+        const conditionBoxBg = condType === "none"
+          ? "bg-slate-50/70 border-slate-200"
+          : (condType === "baby" ? "bg-sky-50/60 border-sky-200" : (condType === "adult" ? "bg-violet-50/60 border-violet-200" : "bg-amber-50/60 border-amber-200"));
+
+        const conditionHtml = `
+          <div class="mt-3 p-3.5 rounded-xl border ${conditionBoxBg}">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-700">🔀 문항 노출 조건 (분기 설정)</span>
+                ${condBadgeHtml}
+              </div>
+              <select class="text-xs font-semibold bg-white border border-slate-300 text-slate-700 rounded-lg px-2.5 py-1.5 outline-none focus:border-[#087768] cursor-pointer" onchange="updateConditionType(${qIdx}, this.value)">
+                <option value="none" ${condType === 'none' ? 'selected' : ''}>항상 노출 (모든 응답자)</option>
+                <option value="baby" ${condType === 'baby' ? 'selected' : ''}>👶 육아·출산 고객 전용 (Q1에서 임신·출산/아이 선택 시)</option>
+                <option value="adult" ${condType === 'adult' ? 'selected' : ''}>🧑 성인·일반·반려동물 전용 (Q1에서 육아 항목 미선택 시)</option>
+                <option value="custom" ${condType === 'custom' ? 'selected' : ''}>🎯 특정 문항 답변에 따라 노출 (직접 선택)</option>
+                <option value="brand_changed" ${condType === 'brand_changed' ? 'selected' : ''}>⚡ 브랜드 변경 고객 전용 (Q4 ≠ Q5일 때)</option>
+              </select>
+            </div>
+            ${customCondDetailHtml}
+          </div>
+        `;
+
         card.innerHTML = `
           <!-- 상단 툴바: 문항 번호, ID, 섹션, 유형 & 위치 이동, 삭제 버튼 -->
           <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
@@ -248,6 +333,7 @@
                 <span class="text-[11px] font-bold text-slate-400">ID:</span>
                 <input type="text" class="w-20 px-2 py-1 bg-emerald-50 border border-emerald-300 text-emerald-800 font-mono font-black text-xs rounded focus:bg-white focus:border-[#087768] outline-none" value="${q.id}" onchange="updateId(${qIdx}, this.value)" />
               </div>
+              ${condBadgeHtml}
 
               <!-- 소속 섹션(단계) 선택 -->
               <select class="text-xs font-semibold bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 rounded-lg px-2.5 py-1 outline-none focus:border-[#087768] cursor-pointer" onchange="updateSection(${qIdx}, this.value)" title="이 문항이 속할 설문 단계를 변경할 수 있습니다.">
@@ -311,6 +397,7 @@
             ` : ''}
 
             ${optionsHtml}
+            ${conditionHtml}
           </div>
 
           <!-- 하단 카드 안내 & 바로 아래 문항 삽입 버튼 -->
@@ -360,6 +447,58 @@
         if (!editorQuestions[idx].options || editorQuestions[idx].options.length === 0) {
           editorQuestions[idx].options = ["선택지 1", "선택지 2", "선택지 3"];
         }
+      } else if (newType === "score") {
+        editorQuestions[idx].options = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
+      } else {
+        delete editorQuestions[idx].options;
+      }
+      renderEditor();
+    };
+
+    // 문항 노출 조건 (분기) 헬퍼 함수들
+    window.updateConditionType = (idx, condType) => {
+      if (condType === "none") {
+        editorQuestions[idx].condition = { type: "none" };
+      } else if (condType === "baby" || condType === "adult" || condType === "brand_changed") {
+        editorQuestions[idx].condition = { type: condType };
+      } else if (condType === "custom") {
+        const selectableTargets = editorQuestions.filter((item, i) => i !== idx && Array.isArray(item.options) && item.options.length > 0);
+        const defaultTarget = selectableTargets[0] ? selectableTargets[0].id : "Q1";
+        editorQuestions[idx].condition = {
+          type: "custom",
+          targetId: defaultTarget,
+          operator: "in",
+          values: []
+        };
+      }
+      renderEditor();
+    };
+
+    window.updateConditionTarget = (idx, targetId) => {
+      if (!editorQuestions[idx].condition) editorQuestions[idx].condition = { type: "custom" };
+      editorQuestions[idx].condition.targetId = targetId;
+      editorQuestions[idx].condition.values = [];
+      renderEditor();
+    };
+
+    window.updateConditionOperator = (idx, operator) => {
+      if (!editorQuestions[idx].condition) editorQuestions[idx].condition = { type: "custom" };
+      editorQuestions[idx].condition.operator = operator;
+      renderEditor();
+    };
+
+    window.toggleConditionValue = (idx, optIdx, checked) => {
+      const cond = editorQuestions[idx].condition;
+      if (!cond || cond.type !== "custom") return;
+      const selectableTargets = editorQuestions.filter((item, i) => i !== idx && Array.isArray(item.options) && item.options.length > 0);
+      const targetQ = selectableTargets.find(item => item.id === cond.targetId) || selectableTargets[0];
+      if (!targetQ || !Array.isArray(targetQ.options)) return;
+      const optVal = targetQ.options[optIdx];
+      if (!Array.isArray(cond.values)) cond.values = [];
+      if (checked) {
+        if (!cond.values.includes(optVal)) cond.values.push(optVal);
+      } else {
+        cond.values = cond.values.filter(v => v !== optVal);
       }
       renderEditor();
     };
@@ -507,6 +646,16 @@ const SURVEY_CONDITIONS = {
     return Array.isArray(q1) ? (q1.length === 0 || q1.some(opt => babyOpts.includes(opt))) : true;
   },
   "Q21-adult": (ans) => {
+    const q1 = ans.Q1 || [];
+    const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
+    return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
+  },
+  Q22: (ans) => {
+    const q1 = ans.Q1 || [];
+    const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
+    return Array.isArray(q1) ? (q1.length === 0 || q1.some(opt => babyOpts.includes(opt))) : true;
+  },
+  "Q22-adult": (ans) => {
     const q1 = ans.Q1 || [];
     const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
     return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));

@@ -82,8 +82,42 @@
 
   // Helper: Check if question is visible
   function isQuestionVisible(q) {
-    if (!SURVEY_CONDITIONS[q.id]) return true;
-    return SURVEY_CONDITIONS[q.id](answers);
+    if (q.condition && q.condition.type) {
+      const cond = q.condition;
+      if (cond.type === "none") return true;
+
+      const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
+
+      if (cond.type === "baby") {
+        const q1 = answers.Q1 || [];
+        return Array.isArray(q1) ? (q1.length === 0 || q1.some(opt => babyOpts.includes(opt))) : true;
+      }
+      if (cond.type === "adult") {
+        const q1 = answers.Q1 || [];
+        return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
+      }
+      if (cond.type === "brand_changed") {
+        if (!answers.Q5) return false;
+        if (["지금과 같은 브랜드", "이전에 사용한 브랜드 없음", "기억나지 않음"].includes(answers.Q5)) return false;
+        const q4Val = answers.Q4 === "기타 브랜드" ? (answers.Q4_other || "").trim() : answers.Q4;
+        const q5Val = answers.Q5 === "기타 브랜드" ? (answers.Q5_other || "").trim() : answers.Q5;
+        return q4Val !== q5Val;
+      }
+      if (cond.type === "custom" && cond.targetId && Array.isArray(cond.values) && cond.values.length > 0) {
+        const targetVal = answers[cond.targetId];
+        const selectedList = Array.isArray(targetVal) ? targetVal : (targetVal !== undefined && targetVal !== null && targetVal !== "" ? [String(targetVal)] : []);
+        const hasMatch = selectedList.some(v => cond.values.includes(v));
+        if (cond.operator === "not_in") {
+          return selectedList.length > 0 && !hasMatch;
+        }
+        return hasMatch;
+      }
+    }
+
+    if (typeof SURVEY_CONDITIONS !== "undefined" && SURVEY_CONDITIONS[q.id]) {
+      return SURVEY_CONDITIONS[q.id](answers);
+    }
+    return true;
   }
 
   // Helper: Get list of active sections
@@ -291,7 +325,7 @@
     let hintHtml = q.hint ? `<div class="question-hint">${q.hint}</div>` : "";
 
     let privacyBoxHtml = "";
-    if (q.id === "Q27-agree") {
+    if (q.id && q.id.endsWith("-agree")) {
       privacyBoxHtml = `<div class="privacy-box">${PRIVACY_TERMS.general}</div>`;
     }
 
@@ -528,7 +562,7 @@
         }
       }
 
-      if (q.id === "Q27-agree" && val === "동의하지 않습니다") {
+      if (q.id && q.id.endsWith("-agree") && val === "동의하지 않습니다") {
         return { qid: q.id, msg: "경품 추첨 및 당첨 안내를 위해 개인정보 수집·이용 동의가 필요합니다." };
       }
 
@@ -626,7 +660,8 @@
       console.warn("Spreadsheet submit error:", e);
     }
 
-    const interviewJoined = answers["Q24-interview"] && answers["Q24-interview"].includes("참여");
+    const interviewKey = Object.keys(answers).find(k => k.endsWith("-interview"));
+    const interviewJoined = interviewKey && typeof answers[interviewKey] === "string" && answers[interviewKey].includes("참여");
 
     sectionContentEl.innerHTML = `
       <div class="success-card">

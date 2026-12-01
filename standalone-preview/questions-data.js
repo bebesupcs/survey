@@ -181,6 +181,9 @@ const SURVEY_QUESTIONS = [
     "title": "지금 사용하는 브랜드로 바꾸거나 정착하신 가장 큰 이유는 무엇인가요?",
     "type": "single",
     "required": true,
+    "condition": {
+      "type": "brand_changed"
+    },
     "options": [
       "두께(평량)가 더 도톰해서",
       "아기 피부에 더 순하고 트러블이 없어서",
@@ -210,6 +213,14 @@ const SURVEY_QUESTIONS = [
     "title": "여러 브랜드를 함께 사용하는 이유는 무엇인가요?",
     "type": "multi",
     "required": true,
+    "condition": {
+      "type": "custom",
+      "targetId": "Q7",
+      "operator": "in",
+      "values": [
+        "네, 2개 이상의 브랜드를 용도나 상황에 따라 함께 씁니다"
+      ]
+    },
     "hint": "해당하는 항목을 모두 선택해주세요.",
     "options": [
       "아기 피부/엉덩이용과 집안 청소/막쓰는 용도를 나누려고",
@@ -229,6 +240,14 @@ const SURVEY_QUESTIONS = [
     "title": "베베숲 외에 함께 사용 중인 다른 물티슈 제품은 무엇인가요?",
     "type": "text",
     "required": true,
+    "condition": {
+      "type": "custom",
+      "targetId": "Q7",
+      "operator": "in",
+      "values": [
+        "네, 2개 이상의 브랜드를 용도나 상황에 따라 함께 씁니다"
+      ]
+    },
     "hint": "브랜드명과 라인명을 편하게 적어주세요. (예: 쿠팡 탐사, 브라운 네이처 등)"
   },
   {
@@ -300,6 +319,15 @@ const SURVEY_QUESTIONS = [
     "title": "어떤 점이 가장 어려우셨나요?",
     "type": "multi",
     "required": true,
+    "condition": {
+      "type": "custom",
+      "targetId": "Q11",
+      "operator": "in",
+      "values": [
+        "어려운 편",
+        "매우 어려움"
+      ]
+    },
     "options": [
       "내 사용 목적이나 상황에 맞는 제품을 고르기 어려워서",
       "제품 종류가 많아 무엇부터 살펴봐야 할지 몰라서",
@@ -418,6 +446,9 @@ const SURVEY_QUESTIONS = [
     "title": "현재 아기 스킨케어(로션/크림/바스)는 어떤 브랜드를 주로 사용하시나요? 해당 브랜드를 선택하신 이유도 함께 알려주세요.",
     "type": "text",
     "required": true,
+    "condition": {
+      "type": "baby"
+    },
     "hint": "예: 몽***(성분이 안심돼서), 블***(향이 좋아서), 아**, 레*** 등 솔직하게 적어주세요. (고집하는 브랜드가 없다면 '해당 없음' 또는 편하게 적어주셔도 좋습니다.)"
   },
   {
@@ -426,11 +457,9 @@ const SURVEY_QUESTIONS = [
     "title": "현재 아기 세탁세제·유연제는 어떤 브랜드를 주로 사용하시나요? 해당 브랜드를 선택하신 이유도 함께 알려주세요.",
     "type": "text",
     "required": true,
-    "options": [
-      "선택지 1",
-      "선택지 2",
-      "선택지 3"
-    ],
+    "condition": {
+      "type": "baby"
+    },
     "hint": "예: 몽***(성분이 안심돼서), 블***(향이 좋아서), 아**, 레*** 등 솔직하게 적어주세요. (고집하는 브랜드가 없다면 '해당 없음' 또는 편하게 적어주셔도 좋습니다.)"
   },
   {
@@ -439,6 +468,9 @@ const SURVEY_QUESTIONS = [
     "title": "현재 일상/가정에서 주로 이용하시는 스킨·바디케어는 어떤 브랜드인가요? 해당 브랜드를 선택하신 이유도 함께 알려주세요.",
     "type": "text",
     "required": true,
+    "condition": {
+      "type": "adult"
+    },
     "hint": "예: 향이 좋아서, 성분이 순해서, 가성비 등 솔직하게 적어주세요. (고정된 브랜드가 없으시면 '해당 없음'으로 편하게 적어주셔도 좋습니다.)"
   },
   {
@@ -447,11 +479,9 @@ const SURVEY_QUESTIONS = [
     "title": "현재 일상/가정에서 주로 이용하시는 세탁세제·유연제는 어떤 브랜드인가요? 해당 브랜드를 선택하신 이유도 함께 알려주세요.",
     "type": "text",
     "required": true,
-    "options": [
-      "선택지 1",
-      "선택지 2",
-      "선택지 3"
-    ],
+    "condition": {
+      "type": "adult"
+    },
     "hint": "예: 몽***(성분이 안심돼서), 블***(향이 좋아서), 아**, 레*** 등 솔직하게 적어주세요. (고집하는 브랜드가 없다면 '해당 없음' 또는 편하게 적어주셔도 좋습니다.)"
   },
   {
@@ -460,6 +490,9 @@ const SURVEY_QUESTIONS = [
     "title": "베베숲에서 판매하는 아기 스킨케어(로션/크림), 세탁세제·유연제, 주방세제 등을 접하셨을 때 어떤 생각이 먼저 드시나요?",
     "type": "single",
     "required": true,
+    "condition": {
+      "type": "baby"
+    },
     "options": [
       "베베숲이니까 믿고 한번 사보고 싶다",
       "물티슈 1등 이미지가 너무 강해서, 화장품이나 세제는 전문성이 조금 망설여진다",
@@ -474,6 +507,9 @@ const SURVEY_QUESTIONS = [
     "title": "베베숲에서 판매하는 온가족 스킨케어(로션/바디), 세탁세제, 주방세제 등 일상 생활용품을 접하셨을 때 어떤 생각이 먼저 드시나요?",
     "type": "single",
     "required": true,
+    "condition": {
+      "type": "adult"
+    },
     "options": [
       "베베숲이니까 순하고 안전할 것 같아 써보고 싶다",
       "아기 물티슈 브랜드 이미지가 강해서 성인용 생활용품은 낯설게 느껴진다",
@@ -571,6 +607,16 @@ const SURVEY_CONDITIONS = {
     return Array.isArray(q1) ? (q1.length === 0 || q1.some(opt => babyOpts.includes(opt))) : true;
   },
   "Q21-adult": (ans) => {
+    const q1 = ans.Q1 || [];
+    const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
+    return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
+  },
+  Q22: (ans) => {
+    const q1 = ans.Q1 || [];
+    const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
+    return Array.isArray(q1) ? (q1.length === 0 || q1.some(opt => babyOpts.includes(opt))) : true;
+  },
+  "Q22-adult": (ans) => {
     const q1 = ans.Q1 || [];
     const babyOpts = ["임신·출산 준비", "0~12개월 아이", "13~36개월 아이", "4세 이상 자녀"];
     return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
