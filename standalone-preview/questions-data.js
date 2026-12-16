@@ -126,7 +126,7 @@ const SURVEY_QUESTIONS = [
     "required": true,
     "max": 2,
     "condition": {
-      "type": "pet_only"
+      "type": "pet"
     },
     "hint": "가장 중요하게 고려하는 요소 최대 2개를 선택해주세요.",
     "options": [
@@ -545,7 +545,7 @@ const SURVEY_QUESTIONS = [
     "type": "single",
     "required": true,
     "condition": {
-      "type": "pet_only"
+      "type": "pet"
     },
     "options": [
       "구매해서 사용해 보고 싶다",

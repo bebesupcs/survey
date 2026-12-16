@@ -96,6 +96,10 @@
         const q1 = answers.Q1 || [];
         return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
       }
+      if (cond.type === "pet") {
+        const q1 = answers.Q1 || [];
+        return Array.isArray(q1) && q1.includes("반려동물");
+      }
       if (cond.type === "pet_only") {
         const q1 = answers.Q1 || [];
         return Array.isArray(q1) && q1.length === 1 && q1[0] === "반려동물";
