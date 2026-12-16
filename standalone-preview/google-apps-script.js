@@ -178,9 +178,9 @@ function resetAndSetupFresh() {
   // 5. [🎙️ 1대1_심층인터뷰_대상자] 시트 초기화
   interviewSheet.clear();
   const intHeaders = [
-    'No', '제출일시', '고객유형', '성함 (Q25)', '휴대전화 번호 (Q26)',
+    'No', '제출일시', '고객유형', '성함 (Q26)', '휴대전화 번호 (Q27)',
     'NPS 점수', '현재 사용제품 (Q14)', '베베숲 정착이유 (Q6)',
-    '사용 중 아쉬운점 (Q17)', '베베숲에 바라는 점 (Q23)', '진행 상태', '담당자 메모'
+    '사용 중 아쉬운점 (Q17)', '베베숲에 바라는 점 (Q24)', '진행 상태', '담당자 메모'
   ];
   if (interviewSheet.getMaxColumns() < intHeaders.length) {
     interviewSheet.insertColumnsAfter(interviewSheet.getMaxColumns(), intHeaders.length - interviewSheet.getMaxColumns());
@@ -214,7 +214,7 @@ function resetAndSetupFresh() {
   const vocHeaders = [
     'No', '제출일시', '고객유형', 'NPS점수',
     '현재 사용 베베숲 제품 (Q14)', '비교/혼동했던 제품 (Q15)',
-    '추천/비추천 이유 (Q19)', '타사 세제/스킨케어 고집 이유 (Q20)', '베베숲에 바라는 점 & 신제품 제언 (Q23)'
+    '추천/비추천 이유 (Q19)', '타사 스킨케어 브랜드/이유 (Q20)', '타사 세탁세제 브랜드/이유 (Q21)', '베베숲에 바라는 점 & 신제품 제언 (Q24)'
   ];
   if (vocSheet.getMaxColumns() < vocHeaders.length) {
     vocSheet.insertColumnsAfter(vocSheet.getMaxColumns(), vocHeaders.length - vocSheet.getMaxColumns());
@@ -610,8 +610,8 @@ function doPost(e) {
 
     rawSheet.getRange(rawSheet.getLastRow() + 1, 1, 1, rawRow.length).setValues([rawRow]);
 
-    // 2. [🎙️ 1대1_심층인터뷰_대상자] 자동 적재 (Q24 참여 의향 '네'인 경우)
-    const interviewAgree = String(data.answers['Q24-interview'] || '');
+    // 2. [🎙️ 1대1_심층인터뷰_대상자] 자동 적재 (Q25 참여 의향 '네'인 경우)
+    const interviewAgree = String(data.answers['Q25-interview'] || data.answers['Q24-interview'] || '');
     if (interviewAgree.includes('네') || interviewAgree.includes('참여')) {
       const intNextRow = Math.max(2, interviewSheet.getLastRow() + 1);
       const intIndex = intNextRow - 1;
@@ -619,13 +619,13 @@ function doPost(e) {
         intIndex,
         submittedAt,
         customerType,
-        data.answers['Q25-name'] || '',
-        data.answers['Q26-phone'] || '',
+        data.answers['Q26-name'] || data.answers['Q25-name'] || '',
+        data.answers['Q27-phone'] || data.answers['Q26-phone'] || '',
         data.answers['Q18'] !== undefined ? data.answers['Q18'] : '',
         data.answers['Q14'] || '',
         data.answers['Q6'] || '',
         Array.isArray(data.answers['Q17']) ? data.answers['Q17'].join(', ') : (data.answers['Q17'] || ''),
-        data.answers['Q23'] || '',
+        data.answers['Q24'] || data.answers['Q23'] || '',
         '대기(미접촉)',
         ''
       ];
@@ -633,7 +633,7 @@ function doPost(e) {
     }
 
     // 3. [💬 고객_생생의견_VOC] 자동 적재 (주관식 답변이 있는 경우)
-    const hasVoc = data.answers['Q14'] || data.answers['Q15'] || data.answers['Q19'] || data.answers['Q20'] || data.answers['Q20-adult'] || data.answers['Q23'];
+    const hasVoc = data.answers['Q14'] || data.answers['Q15'] || data.answers['Q19'] || data.answers['Q20'] || data.answers['Q20-adult'] || data.answers['Q21'] || data.answers['Q21-adult'] || data.answers['Q24'];
     if (hasVoc) {
       const vocNextRow = Math.max(2, vocSheet.getLastRow() + 1);
       const vocIndex = vocNextRow - 1;
@@ -646,7 +646,8 @@ function doPost(e) {
         data.answers['Q15'] || '',
         data.answers['Q19'] || '',
         data.answers['Q20'] || data.answers['Q20-adult'] || '',
-        data.answers['Q23'] || ''
+        data.answers['Q21'] || data.answers['Q21-adult'] || '',
+        data.answers['Q24'] || ''
       ];
       vocSheet.getRange(vocNextRow, 1, 1, vocRow.length).setValues([vocRow.map(safe)]);
     }

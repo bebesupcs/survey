@@ -96,6 +96,10 @@
         const q1 = answers.Q1 || [];
         return Array.isArray(q1) && q1.length > 0 && !q1.some(opt => babyOpts.includes(opt));
       }
+      if (cond.type === "pet_only") {
+        const q1 = answers.Q1 || [];
+        return Array.isArray(q1) && q1.length === 1 && q1[0] === "반려동물";
+      }
       if (cond.type === "brand_changed") {
         if (!answers.Q5) return false;
         if (["지금과 같은 브랜드", "이전에 사용한 브랜드 없음", "기억나지 않음"].includes(answers.Q5)) return false;

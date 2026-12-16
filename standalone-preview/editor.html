@@ -246,6 +246,8 @@
           condBadgeHtml = `<span class="px-2 py-0.5 bg-sky-100 text-sky-800 font-bold text-[11px] rounded-full">👶 육아·출산 전용</span>`;
         } else if (condType === "adult") {
           condBadgeHtml = `<span class="px-2 py-0.5 bg-violet-100 text-violet-800 font-bold text-[11px] rounded-full">🧑 성인·일반 전용</span>`;
+        } else if (condType === "pet_only") {
+          condBadgeHtml = `<span class="px-2 py-0.5 bg-orange-100 text-orange-800 font-bold text-[11px] rounded-full">🐾 반려동물 단독 전용</span>`;
         } else if (condType === "brand_changed") {
           condBadgeHtml = `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold text-[11px] rounded-full">⚡ 브랜드 변경 시</span>`;
         } else if (condType === "custom") {
@@ -302,7 +304,7 @@
 
         const conditionBoxBg = condType === "none"
           ? "bg-slate-50/70 border-slate-200"
-          : (condType === "baby" ? "bg-sky-50/60 border-sky-200" : (condType === "adult" ? "bg-violet-50/60 border-violet-200" : "bg-amber-50/60 border-amber-200"));
+          : (condType === "baby" ? "bg-sky-50/60 border-sky-200" : (condType === "adult" ? "bg-violet-50/60 border-violet-200" : (condType === "pet_only" ? "bg-orange-50/60 border-orange-200" : "bg-amber-50/60 border-amber-200")));
 
         const conditionHtml = `
           <div class="mt-3 p-3.5 rounded-xl border ${conditionBoxBg}">
@@ -315,6 +317,7 @@
                 <option value="none" ${condType === 'none' ? 'selected' : ''}>항상 노출 (모든 응답자)</option>
                 <option value="baby" ${condType === 'baby' ? 'selected' : ''}>👶 육아·출산 고객 전용 (Q1에서 임신·출산/아이 선택 시)</option>
                 <option value="adult" ${condType === 'adult' ? 'selected' : ''}>🧑 성인·일반·반려동물 전용 (Q1에서 육아 항목 미선택 시)</option>
+                <option value="pet_only" ${condType === 'pet_only' ? 'selected' : ''}>🐾 반려동물 단독 전용 (Q1에서 '반려동물'만 선택 시)</option>
                 <option value="custom" ${condType === 'custom' ? 'selected' : ''}>🎯 특정 문항 답변에 따라 노출 (직접 선택)</option>
                 <option value="brand_changed" ${condType === 'brand_changed' ? 'selected' : ''}>⚡ 브랜드 변경 고객 전용 (Q4 ≠ Q5일 때)</option>
               </select>
@@ -459,7 +462,7 @@
     window.updateConditionType = (idx, condType) => {
       if (condType === "none") {
         editorQuestions[idx].condition = { type: "none" };
-      } else if (condType === "baby" || condType === "adult" || condType === "brand_changed") {
+      } else if (condType === "baby" || condType === "adult" || condType === "pet_only" || condType === "brand_changed") {
         editorQuestions[idx].condition = { type: condType };
       } else if (condType === "custom") {
         const selectableTargets = editorQuestions.filter((item, i) => i !== idx && Array.isArray(item.options) && item.options.length > 0);
