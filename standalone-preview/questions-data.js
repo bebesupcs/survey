@@ -593,6 +593,38 @@ const SURVEY_QUESTIONS = [
     ]
   },
   {
+    "id": "Q29-gift",
+    "section": 5,
+    "title": "심층 인터뷰 참여 선물로 받으실 제품을 선택해 주세요.",
+    "type": "single",
+    "required": true,
+    "options": [
+      "시그니처 블랙 20팩 (1BOX)",
+      "아기 세제 세트",
+      "신생아 스킨케어 4종 세트"
+    ],
+    "condition": {
+      "type": "custom",
+      "targetId": "Q25-interview",
+      "operator": "in",
+      "values": [
+        "네, 심층 인터뷰에도 적극 참여하고 싶습니다"
+      ]
+    },
+    "hint": "3종 중 택 1"
+  },
+  {
+    "id": "Q28-agree",
+    "section": 5,
+    "title": "경품 추첨 및 안내를 위한 개인정보 수집·이용에 동의하시나요?",
+    "type": "single",
+    "required": true,
+    "options": [
+      "동의합니다",
+      "동의하지 않습니다"
+    ]
+  },
+  {
     "id": "Q26-name",
     "section": 5,
     "title": "성함을 알려주세요.",
@@ -606,17 +638,6 @@ const SURVEY_QUESTIONS = [
     "type": "phone",
     "required": true,
     "hint": "숫자만 입력하시면 010-XXXX-XXXX 형태로 자동 정리됩니다."
-  },
-  {
-    "id": "Q28-agree",
-    "section": 5,
-    "title": "경품 추첨 및 안내를 위한 개인정보 수집·이용에 동의하시나요?",
-    "type": "single",
-    "required": true,
-    "options": [
-      "동의합니다",
-      "동의하지 않습니다"
-    ]
   }
 ];
 
