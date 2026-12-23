@@ -260,7 +260,7 @@ const SURVEY_QUESTIONS = [
       "쿠팡 (로켓배송/와우)",
       "네이버 브랜드스토어 (스마트스토어)",
       "베베숲 공식 자사몰",
-      "오픈마켓 (G마켓/11번가/오늘의집/옥션/SSG 등)",
+      "오픈마켓 (G마켓/11번가/오늘의집/옥션/SSG/배달의민족 등)",
       "카카오 쇼핑 / 선물하기",
       "대형마트 (이마트/롯데마트 등) / 창고형 할인점 (트레이더스/코스트코 등)",
       "공동구매 (인플루언서)",
@@ -593,7 +593,8 @@ const SURVEY_QUESTIONS = [
     "hint": "🎁 인터뷰 참여 고객님께는 설문 경품 외에 추가로 프리미엄 선물 세트(시그니처 블랙 20팩 1BOX / 브리즈가든향 세탁세제·섬유유연제 세트 / 로션·크림 보습 케어 세트 중 택1)를 선물로 드립니다.",
     "options": [
       "네, 심층 인터뷰에도 적극 참여하고 싶습니다",
-      "인터뷰는 어렵고, 설문 경품 추첨에만 참여하겠습니다"
+      "인터뷰는 어렵고, 설문 경품 추첨에만 참여하겠습니다",
+      "둘 다 참여하지 않겠습니다"
     ]
   },
   {
@@ -624,16 +625,31 @@ const SURVEY_QUESTIONS = [
     "type": "single",
     "required": true,
     "options": [
-      "동의합니다",
-      "동의하지 않습니다"
-    ]
+      "동의합니다"
+    ],
+    "condition": {
+      "type": "custom",
+      "targetId": "Q25-interview",
+      "operator": "not_in",
+      "values": [
+        "둘 다 참여하지 않겠습니다"
+      ]
+    }
   },
   {
     "id": "Q26-name",
     "section": 5,
     "title": "성함을 알려주세요.",
     "type": "text",
-    "required": true
+    "required": true,
+    "condition": {
+      "type": "custom",
+      "targetId": "Q25-interview",
+      "operator": "not_in",
+      "values": [
+        "둘 다 참여하지 않겠습니다"
+      ]
+    }
   },
   {
     "id": "Q27-phone",
@@ -641,7 +657,15 @@ const SURVEY_QUESTIONS = [
     "title": "경품 추첨 및 인터뷰 안내를 받으실 휴대전화 번호를 입력해주세요.",
     "type": "phone",
     "required": true,
-    "hint": "숫자만 입력하시면 010-XXXX-XXXX 형태로 자동 정리됩니다."
+    "hint": "숫자만 입력하시면 010-XXXX-XXXX 형태로 자동 정리됩니다.",
+    "condition": {
+      "type": "custom",
+      "targetId": "Q25-interview",
+      "operator": "not_in",
+      "values": [
+        "둘 다 참여하지 않겠습니다"
+      ]
+    }
   }
 ];
 
