@@ -563,9 +563,9 @@ function renderQuestionTable(sheet, startRow, cfg) {
 }
 
 /**
- * 📑 [임원 보고용 요약 리포트 자동 생성 함수]
- * 대표님·이사님 보고용 원페이지 핵심 KPI, 6대 경영 인사이트 자동 요약,
- * 고객 세그먼트(육아/성인/반려동물) 교차 비교, 시각화 차트 3종, 최신 VOC TOP 5를 자동 생성합니다.
+ * 📑 [임원 보고용 심층 인사이트 리포트 자동 생성 함수 (8대 전략 파트 + 6종 시각화 차트)]
+ * 대표님·이사님 의사결정 보고를 위해 35개 문항 전체에서 도출되는 핵심 전략 인사이트를
+ * 8개 파트로 구조화하여 실시간 자동 갱신합니다.
  */
 function refreshExecutiveReport(book, questions, sections) {
   const sheet = getOrCreate(book, EXEC_REPORT_SHEET);
@@ -583,14 +583,14 @@ function refreshExecutiveReport(book, questions, sections) {
   }
   sheet.clear();
 
-  // 컬럼 너비 (A~G 7열, 인쇄/PDF 보고서 최적화)
-  sheet.setColumnWidth(1, 155); // A: 구분 / 세그먼트 / 항목
-  sheet.setColumnWidth(2, 130); // B: 지표 / 응답수
-  sheet.setColumnWidth(3, 125); // C: NPS / 비율
-  sheet.setColumnWidth(4, 150); // D: 채널 / 상세
-  sheet.setColumnWidth(5, 165); // E: 불만 / 요인
-  sheet.setColumnWidth(6, 150); // F: 구매의향 / 비율
-  sheet.setColumnWidth(7, 225); // G: 전략 시사점 / 제언
+  // 컬럼 너비 (A~G 7열, 임원 보고서 가독성·PDF 출력 최적화)
+  sheet.setColumnWidth(1, 165); // A: 구분 / 세그먼트 / 지표명
+  sheet.setColumnWidth(2, 130); // B: 수치 / 응답수
+  sheet.setColumnWidth(3, 130); // C: 비율 / NPS
+  sheet.setColumnWidth(4, 155); // D: 핵심 항목 1
+  sheet.setColumnWidth(5, 165); // E: 핵심 항목 2
+  sheet.setColumnWidth(6, 155); // F: 핵심 항목 3
+  sheet.setColumnWidth(7, 230); // G: 전략적 시사점 / 액션
 
   const lastRow = rawSheet.getLastRow();
   const totalCount = lastRow > 1 ? lastRow - 1 : 0;
@@ -605,16 +605,13 @@ function refreshExecutiveReport(book, questions, sections) {
     findCol = qId => headers.findIndex(h => h.startsWith('[' + qId + ']') || h === qId);
   }
 
-  // 헬퍼: 특정 문항의 옵션별 카운트 정렬 반환
+  // 공통 분석 헬퍼
   const babyKeywords = ['임신·출산 준비', '0~12개월 아이', '13~36개월 아이', '4세 이상 자녀'];
   const getColVal = (row, qId) => {
     const idx = findCol(qId);
     return idx >= 0 ? String(row[idx] || '').trim() : '';
   };
-  const isBabyRow = row => {
-    const q1 = getColVal(row, 'Q1');
-    return babyKeywords.some(k => q1.includes(k));
-  };
+  const isBabyRow = row => babyKeywords.some(k => getColVal(row, 'Q1').includes(k));
   const isPetRow = row => getColVal(row, 'Q1').includes('반려동물');
   const isAdultRow = row => {
     const q1 = getColVal(row, 'Q1');
@@ -625,15 +622,24 @@ function refreshExecutiveReport(book, questions, sections) {
     const idx = findCol(qId);
     if (idx < 0 || targetRows.length === 0) return [];
     const map = {};
+    let answered = 0;
     targetRows.forEach(r => {
       const raw = String(r[idx] || '').trim();
       if (!raw) return;
+      answered++;
       const items = isMulti ? raw.split(',').map(s => s.trim()).filter(Boolean) : [raw];
       items.forEach(item => { map[item] = (map[item] || 0) + 1; });
     });
+    const denom = answered > 0 ? answered : targetRows.length;
     return Object.keys(map)
-      .map(k => ({ label: k, count: map[k], rate: Math.round((map[k] / targetRows.length) * 100) }))
+      .map(k => ({ label: k, count: map[k], rate: Math.round((map[k] / denom) * 100) }))
       .sort((a, b) => b.count - a.count);
+  };
+
+  const pctOf = (num, denom) => (denom > 0 ? Math.round((num / denom) * 100) : 0);
+  const fmtTop = (list, n) => {
+    if (!list || list.length === 0) return '응답 수집 대기 중';
+    return list.slice(0, n || 1).map((x, i) => (n > 1 ? (i + 1) + '위 ' : '') + x.label + ' (' + x.rate + '%)').join(' / ');
   };
 
   const calcNps = targetRows => {
@@ -641,17 +647,26 @@ function refreshExecutiveReport(book, questions, sections) {
     if (idx < 0 || targetRows.length === 0) return { nps: 0, avg: '0.0', promoters: 0, passives: 0, detractors: 0, n: 0 };
     const scores = targetRows.map(r => Number(r[idx])).filter(n => Number.isFinite(n) && n >= 0 && n <= 10);
     if (scores.length === 0) return { nps: 0, avg: '0.0', promoters: 0, passives: 0, detractors: 0, n: 0 };
-    const promoters = scores.filter(n => n >= 9).length;
-    const passives = scores.filter(n => n >= 7 && n <= 8).length;
-    const detractors = scores.filter(n => n <= 6).length;
+    const p = scores.filter(n => n >= 9).length;
+    const m = scores.filter(n => n >= 7 && n <= 8).length;
+    const d = scores.filter(n => n <= 6).length;
     return {
-      nps: Math.round(((promoters - detractors) / scores.length) * 100),
+      nps: Math.round(((p - d) / scores.length) * 100),
       avg: (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1),
-      promoters: Math.round((promoters / scores.length) * 100),
-      passives: Math.round((passives / scores.length) * 100),
-      detractors: Math.round((detractors / scores.length) * 100),
+      promoters: Math.round((p / scores.length) * 100),
+      passives: Math.round((m / scores.length) * 100),
+      detractors: Math.round((d / scores.length) * 100),
       n: scores.length
     };
+  };
+
+  const addSectionBanner = (rowNum, title, bgHex) => {
+    sheet.getRange(rowNum, 1, 1, 7).merge()
+      .setValue(title)
+      .setBackground(bgHex).setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(11)
+      .setVerticalAlignment('middle');
+    sheet.setRowHeight(rowNum, 32);
+    return rowNum + 1;
   };
 
   const overallNps = calcNps(rows);
@@ -659,40 +674,71 @@ function refreshExecutiveReport(book, questions, sections) {
   const adultRows = rows.filter(isAdultRow);
   const petRows = rows.filter(isPetRow);
 
-  const babyPct = totalCount > 0 ? Math.round((babyRows.length / totalCount) * 100) : 0;
-  const adultPct = totalCount > 0 ? Math.round((adultRows.length / totalCount) * 100) : 0;
-  const petPct = totalCount > 0 ? Math.round((petRows.length / totalCount) * 100) : 0;
+  const npsIdx = findCol('Q18');
+  const promoterRows = npsIdx >= 0 ? rows.filter(r => { const n = Number(r[npsIdx]); return Number.isFinite(n) && n >= 9; }) : [];
+  const passiveRows = npsIdx >= 0 ? rows.filter(r => { const n = Number(r[npsIdx]); return Number.isFinite(n) && n >= 7 && n <= 8; }) : [];
+  const detractorRows = npsIdx >= 0 ? rows.filter(r => { const n = Number(r[npsIdx]); return Number.isFinite(n) && n <= 6 && String(r[npsIdx]).trim() !== ''; }) : [];
 
   const intIdx = findCol('Q25-interview') >= 0 ? findCol('Q25-interview') : findCol('Q24-interview');
   const interviewCount = (totalCount > 0 && intIdx >= 0)
     ? rows.filter(r => { const s = String(r[intIdx] || ''); return s.includes('네') || s.includes('적극 참여'); }).length
     : 0;
-  const interviewPct = totalCount > 0 ? Math.round((interviewCount / totalCount) * 100) : 0;
 
-  // ── 헤더 배너 ──
+  // 주요 정량 지표 사전 계산
+  const q1Top = countTop(rows, 'Q1', true);
+  const q2Top = countTop(rows, 'Q2', true);
+  const q3Top = countTop(rows, 'Q3', false);
+  const q4Top = countTop(rows, 'Q4', false);
+  const q5Top = countTop(rows, 'Q5', false);
+  const q6Top = countTop(rows, 'Q6', false);
+  const q7MultiRows = rows.filter(r => getColVal(r, 'Q7').includes('네'));
+  const q8Top = countTop(q7MultiRows, 'Q8', true);
+  const q8ChTop = countTop(rows, 'Q8-channel', false);
+  const q9Top = countTop(rows, 'Q9', true);
+  const q9PetTop = countTop(petRows, 'Q9-1-pet', true);
+  const q10Top = countTop(rows, 'Q10', false);
+  const q11DiffRows = rows.filter(r => { const v = getColVal(r, 'Q11'); return v.includes('어려운') || v.includes('어려움'); });
+  const q12Top = countTop(q11DiffRows, 'Q12', true);
+  const q16Top = countTop(rows, 'Q16', true);
+  const q17Top = countTop(rows, 'Q17', true);
+  const q22BabyTop = countTop(babyRows, 'Q22', false);
+  const q22AdultTop = countTop(adultRows, 'Q22-adult', false);
+  const q23BuyRows = rows.filter(r => { const v = getColVal(r, 'Q23'); return v && !v.includes('의향이 없다') && !v.includes('물티슈만'); });
+  const q22PetPosRows = petRows.filter(r => { const v = getColVal(r, 'Q22-pet'); return v.includes('사용해 보고 싶다') || v.includes('고려하겠다'); });
+
+  const bebesupMainRows = rows.filter(r => getColVal(r, 'Q4') === '베베숲');
+  const switchedInRows = rows.filter(r => {
+    const q4 = getColVal(r, 'Q4');
+    const q5 = getColVal(r, 'Q5');
+    return q4 === '베베숲' && q5 && !['지금과 같은 브랜드', '이전에 사용한 브랜드 없음', '기억나지 않음', '베베숲'].includes(q5);
+  });
+  const switchedFromTop = countTop(switchedInRows, 'Q5', false);
+
+  // ══════════════════════════════════════════════════════════════
+  // HEADER BANNER & 5대 핵심 경영 KPI 카드
+  // ══════════════════════════════════════════════════════════════
   sheet.getRange('A1:G1').merge()
-    .setValue('📑 베베숲(Bebesup) 고객 경험 & 신사업 확장 설문 — 임원 보고용 요약 리포트')
+    .setValue('📑 베베숲(Bebesup) 고객 경험 & 신사업 확장 설문 — 임원 보고서 (Executive Report)')
     .setBackground('#0F172A').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(14)
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sheet.setRowHeight(1, 48);
 
   const nowStr = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm');
   sheet.getRange('A2:G2').merge()
-    .setValue('보고 기준시각: ' + nowStr + ' (KST)   |   누적 응답: ' + totalCount + '건   |   라이브 설문: https://bebesupcs.github.io/survey/')
+    .setValue('보고 기준시각: ' + nowStr + ' (KST)  |  누적 응답: ' + totalCount + '명  |  분석 범위: 6대 대주제 · 35개 문항 전체  |  설문: https://bebesupcs.github.io/survey/')
     .setBackground('#F8FAFC').setFontColor('#475569').setFontSize(9)
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sheet.setRowHeight(2, 24);
   sheet.setRowHeight(3, 10);
 
-  // ── 5대 핵심 경영 KPI 카드 (Row 4~6) ──
   sheet.getRange('A4:B4').merge().setValue('총 설문 응답자');
   sheet.getRange('A5:B5').merge().setValue(totalCount + ' 명');
-  sheet.getRange('A6:B6').merge().setValue('실시간 자동 집계');
+  sheet.getRange('A6:B6').merge().setValue('베베숲 주사용 ' + pctOf(bebesupMainRows.length, totalCount) + '%');
   styleCard(sheet, 'A4:B6', '#0F172A', '#F1F5F9');
 
   sheet.getRange('C4').setValue('순추천지수 (NPS)');
   sheet.getRange('C5').setValue((overallNps.nps >= 0 ? '+' : '') + overallNps.nps + ' 점');
-  sheet.getRange('C6').setValue('추천 ' + overallNps.promoters + '% / 비추천 ' + overallNps.detractors + '%');
+  sheet.getRange('C6').setValue('추천 ' + overallNps.promoters + '% · 중립 ' + overallNps.passives + '% · 비추천 ' + overallNps.detractors + '%');
   styleCard(sheet, 'C4:C6', overallNps.nps >= 0 ? '#059669' : '#DC2626', '#ECFDF5');
 
   sheet.getRange('D4').setValue('추천 평균 평점');
@@ -701,14 +747,14 @@ function refreshExecutiveReport(book, questions, sections) {
   styleCard(sheet, 'D4:D6', '#087768', '#F0FDF4');
 
   sheet.getRange('E4:F4').merge().setValue('고객 세그먼트 비중 (복수 포함)');
-  sheet.getRange('E5:F5').merge().setValue('육아 ' + babyPct + '% · 성인 ' + adultPct + '% · 펫 ' + petPct + '%');
+  sheet.getRange('E5:F5').merge().setValue('육아 ' + pctOf(babyRows.length, totalCount) + '% · 성인 ' + pctOf(adultRows.length, totalCount) + '% · 펫 ' + pctOf(petRows.length, totalCount) + '%');
   sheet.getRange('E6:F6').merge().setValue('육아 ' + babyRows.length + '명 / 비육아 ' + adultRows.length + '명 / 반려동물 ' + petRows.length + '명');
   styleCard(sheet, 'E4:F6', '#0284C7', '#EFF6FF');
   sheet.getRange('E5').setFontSize(13);
 
   sheet.getRange('G4').setValue('1:1 심층 인터뷰 신청');
-  sheet.getRange('G5').setValue(interviewCount + ' 명 (' + interviewPct + '%)');
-  sheet.getRange('G6').setValue('정성 인터뷰 후보 풀');
+  sheet.getRange('G5').setValue(interviewCount + ' 명 (' + pctOf(interviewCount, totalCount) + '%)');
+  sheet.getRange('G6').setValue('정성 심층 조사 후보 풀');
   styleCard(sheet, 'G4:G6', '#7C3AED', '#F5F3FF');
 
   sheet.setRowHeight(4, 24);
@@ -716,240 +762,377 @@ function refreshExecutiveReport(book, questions, sections) {
   sheet.setRowHeight(6, 20);
   sheet.setRowHeight(7, 14);
 
-  // ── SECTION 1: 6대 핵심 경영 인사이트 자동 요약 ──
   let r = 8;
-  sheet.getRange(r, 1, 1, 7).merge()
-    .setValue('📌 1. 핵심 경영 인사이트 자동 요약 (Executive Key Takeaways)')
-    .setBackground('#087768').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(11)
-    .setVerticalAlignment('middle');
-  sheet.setRowHeight(r, 32);
-  r++;
 
-  sheet.getRange(r, 1, 1, 7).setValues([['전략 영역', '핵심 발견 및 정량 근거 (자동 집계)', '', '', '', '경영 시사점 / 액션 포인트', '']]);
-  sheet.getRange(r, 2, 1, 4).merge();
-  sheet.getRange(r, 6, 1, 2).merge();
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 1: 임원 의사결정 요약 (Executive Decision Matrix)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '📌 1. 임원 의사결정 핵심 요약 (Executive Key Insights & Action Plan)', '#0F172A');
+
+  sheet.getRange(r, 1, 1, 7).setValues([['의사결정 아젠다', '핵심 정량 근거 (자동 집계)', '', '', '전략적 시사점 및 실행 과제', '', '추진 시급도']]);
+  sheet.getRange(r, 2, 1, 3).merge();
+  sheet.getRange(r, 5, 1, 2).merge();
   sheet.getRange(r, 1, 1, 7).setBackground('#E2E8F0').setFontColor('#1E293B').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
   sheet.setRowHeight(r, 24);
   r++;
 
-  const top1Str = list => list.length > 0 ? list[0].label + ' (' + list[0].rate + '%)' : '데이터 대기 중';
-  const top2Str = list => list.length >= 2
-    ? '① ' + list[0].label + ' (' + list[0].rate + '%), ② ' + list[1].label + ' (' + list[1].rate + '%)'
-    : top1Str(list);
+  const diffPct = pctOf(q11DiffRows.length, totalCount);
+  const multiPct = pctOf(q7MultiRows.length, totalCount);
+  const buyPct = pctOf(q23BuyRows.length, totalCount);
+  const petBuyPct = pctOf(q22PetPosRows.length, petRows.length);
 
-  const q1Top = countTop(rows, 'Q1', true);
-  const q2Top = countTop(rows, 'Q2', true);
-  const q3Top = countTop(rows, 'Q3', false);
-  const q4Top = countTop(rows, 'Q4', false);
-  const q6Top = countTop(rows, 'Q6', false);
-  const q7MultiCnt = rows.filter(row => getColVal(row, 'Q7').includes('네')).length;
-  const q7MultiPct = totalCount > 0 ? Math.round((q7MultiCnt / totalCount) * 100) : 0;
-  const q8ChTop = countTop(rows, 'Q8-channel', false);
-  const q11DiffCnt = rows.filter(row => { const v = getColVal(row, 'Q11'); return v.includes('어려운') || v.includes('어려움'); }).length;
-  const q11DiffPct = totalCount > 0 ? Math.round((q11DiffCnt / totalCount) * 100) : 0;
-  const q12Top = countTop(rows, 'Q12', true);
-  const q16Top = countTop(rows, 'Q16', true);
-  const q17Top = countTop(rows, 'Q17', true);
-  const q22BabyTop = countTop(babyRows, 'Q22', false);
-  const q22AdultTop = countTop(adultRows, 'Q22-adult', false);
-  const q23BuyCnt = rows.filter(row => { const v = getColVal(row, 'Q23'); return v && !v.includes('의향이 없다') && !v.includes('물티슈만'); }).length;
-  const q23BuyPct = totalCount > 0 ? Math.round((q23BuyCnt / totalCount) * 100) : 0;
-  const q22PetBuyCnt = petRows.filter(row => { const v = getColVal(row, 'Q22-pet'); return v.includes('사용해 보고 싶다') || v.includes('고려하겠다'); }).length;
-  const q22PetBuyPct = petRows.length > 0 ? Math.round((q22PetBuyCnt / petRows.length) * 100) : 0;
-  const q9PetTop = countTop(petRows, 'Q9-1-pet', true);
-
-  const takeaways = totalCount === 0 ? [
-    ['① 고객 프로필 & 소비 규모', '설문 응답 수집 대기 중 (응답 유입 시 Q1·Q2·Q3 상위 지표가 자동 요약됩니다)', '타깃별 주력 사용처 및 대용량/정기구독 니즈 파악'],
-    ['② 브랜드 경쟁력 & 구매 채널', '설문 응답 수집 대기 중 (응답 유입 시 주사용 브랜드·정착사유·주력채널 자동 산출)', '핵심 구매 채널 집중 및 세컨드 브랜드 이탈 방어'],
-    ['③ 구매 탐색 & 선택 장벽', '설문 응답 수집 대기 중 (응답 유입 시 제품 선택 어려움 체감률 및 원인 1위 표시)', '상세페이지·라인업 가이드 개편으로 전환율 제고'],
-    ['④ 베베숲 강점 & 개선 과제', '설문 응답 수집 대기 중 (응답 유입 시 만족 요인 TOP 2 및 불만 요인 TOP 2 표시)', '강점 소구 강화 및 최우선 품질/패키지 개선 착수'],
-    ['⑤ 스킨케어·세제 확장 수용도', '설문 응답 수집 대기 중 (응답 유입 시 육아/성인별 브랜드 인식 및 구매의향률 산출)', '인지도 부족 vs 전문성 우려에 따른 맞춤 확장 전략'],
-    ['⑥ 반려동물 신사업 기회', '설문 응답 수집 대기 중 (응답 유입 시 반려동물 고객 비중·구매의향·핵심기준 산출)', '펫 전용 물티슈 출시 타당성 및 핵심 소구점 검증']
+  const execSummaryRows = totalCount === 0 ? [
+    ['① 핵심 타깃 & 소비 규모\n(Q1·Q2·Q3)', '응답 유입 시 주 사용대상·용도·팩 소진주기 TOP 1 자동 집계', '핵심 타깃별 대용량·휴대용·정기구독 패키지 구성 최적화', '단기 (즉시)'],
+    ['② 브랜드 스위칭 & 이탈 방어\n(Q4~Q8-channel)', '응답 유입 시 베베숲 유입 경쟁사·정착이유·멀티유징 비율 자동 집계', '주력 채널 집중 및 세컨드 브랜드(청소/휴대용) 수요 흡수', '단기 (즉시)'],
+    ['③ 라인업 혼란 & 전환 장벽\n(Q9~Q12·Q15)', '응답 유입 시 선택 어려움 체감률 및 최다 혼동 원인 TOP 1 자동 집계', '상세페이지 라인업 비교표 개편 및 제품 네이밍/패키지 구분 강화', '단기 (우선)'],
+    ['④ 품질·경험 개선 우선순위\n(Q16~Q19)', '응답 유입 시 만족 TOP 2 vs 불만 TOP 2 및 NPS 비추천 원인 자동 집계', '핵심 강점 메인 소구화 + 비추천 유발 1순위 불만 즉시 개선', '중기 (핵심)'],
+    ['⑤ 스킨케어·세제 확장 전략\n(Q20~Q23)', '응답 유입 시 인지도 부족 vs 전문성 우려 비중 및 혜택별 구매의향 집계', '인지도 문제 시 샘플·쿠폰 공략 / 전문성 우려 시 임상·성분 브랜딩', '중기 (확장)'],
+    ['⑥ 반려동물 신사업 타당성\n(Q9-1-pet·Q22-pet)', '응답 유입 시 반려동물 고객 비중·구매의향률·핵심 구매기준 자동 집계', '펫 전용 물티슈 출시 타당성 및 최우선 스펙(성분/두께/가성비) 확정', '장기 (신사업)']
   ] : [
-    ['① 고객 프로필 & 소비 규모', '주 사용 대상 1위: ' + top1Str(q1Top) + ' / 최다 용도: ' + top1Str(q2Top) + ' / 주 소비주기: ' + top1Str(q3Top), '핵심 타깃(' + (q1Top[0] ? q1Top[0].label : '-') + ') 중심 패키지·구독 상품 최적화'],
-    ['② 브랜드 경쟁력 & 구매 채널', '주사용 1위: ' + top1Str(q4Top) + ' / 정착사유 1위: ' + top1Str(q6Top) + ' / 타사 혼용(멀티유징): ' + q7MultiPct + '% / 주력 채널: ' + top1Str(q8ChTop), '주력 채널 프로모션 강화 및 멀티유징(타사 혼용) 수요 흡수'],
-    ['③ 구매 탐색 & 선택 장벽', '제품 비교·선택 어려움 체감률: ' + q11DiffPct + '% (' + q11DiffCnt + '명) / 최다 어려움 원인: ' + top1Str(q12Top), q11DiffPct >= 30 ? '라인업 단순화 및 한눈에 비교 가이드(상세페이지) 시급' : '현재 정보 탐색 구조 양호, 주요 혼동 포인트만 보완'],
-    ['④ 베베숲 강점 & 개선 과제', '만족 TOP 2: ' + top2Str(q16Top) + '\n불만/아쉬운 점 TOP 2: ' + top2Str(q17Top), '핵심 강점은 마케팅 메인 카피로 활용, 최다 불만 요인 우선 개선'],
-    ['⑤ 스킨케어·세제 확장 수용도', '스킨케어·세제 구매 의향(조건부 포함): ' + q23BuyPct + '%\n육아 반응 1위: ' + top1Str(q22BabyTop) + ' / 성인 반응 1위: ' + top1Str(q22AdultTop), q23BuyPct >= 50 ? '체험키트·첫구매 혜택 중심 교차구매(Cross-sell) 적극 추진' : '물티슈 구매 고객 대상 인지도 제고 및 신뢰 구축 우선'],
-    ['⑥ 반려동물 신사업 기회', '반려동물 고객 비중: ' + petPct + '% (' + petRows.length + '명) / 펫 물티슈 긍정·고려 의향: ' + q22PetBuyPct + '% / 최우선 기준: ' + top1Str(q9PetTop), petRows.length > 0 && q22PetBuyPct >= 50 ? '펫 전용 라인업 기획 유망 (최우선 소구점: ' + (q9PetTop[0] ? q9PetTop[0].label : '-') + ')' : '반려동물 응답 추가 확보 후 전용 라인업 사업성 재검토']
+    ['① 핵심 타깃 & 소비 규모\n(Q1·Q2·Q3)', '주 대상: ' + fmtTop(q1Top, 1) + ' / 주 용도: ' + fmtTop(q2Top, 1) + ' / 소비주기: ' + fmtTop(q3Top, 1), '핵심 타깃 중심 대용량/구독 상품 및 주력 T.P.O 맞춤 패키지 강화', '단기 (즉시)'],
+    ['② 브랜드 스위칭 & 이탈 방어\n(Q4~Q8-channel)', '베베숲 주사용 ' + pctOf(bebesupMainRows.length, totalCount) + '% / 타사 혼용(멀티유징) ' + multiPct + '% / 주력 채널: ' + fmtTop(q8ChTop, 1), multiPct >= 40 ? '세컨드 브랜드 혼용률 높음 → 청소/휴대/가성비 서브라인 방어 필요' : '주력 채널 프로모션 집중 및 타사 유입 사유(' + fmtTop(q6Top, 1) + ') 소구 강화', multiPct >= 40 ? '🔴 최우선' : '🟡 단기'],
+    ['③ 라인업 혼란 & 전환 장벽\n(Q9~Q12·Q15)', '선택 어려움 체감률: ' + diffPct + '% (' + q11DiffRows.length + '명) / 최다 원인: ' + fmtTop(q12Top, 1), diffPct >= 30 ? '라인업 혼란 심각(' + diffPct + '%) → 상세페이지 1분 추천 가이드/비교표 즉시 도입' : '탐색 장벽 양호(' + diffPct + '%), 주요 혼동 제품(Q15) 위주 안내 보강', diffPct >= 30 ? '🔴 최우선' : '🟢 양호'],
+    ['④ 품질·경험 개선 우선순위\n(Q16~Q19)', '만족 TOP 2: ' + fmtTop(q16Top, 2) + '\n불만 TOP 2: ' + fmtTop(q17Top, 2), '비추천(0~6점) 고객 불만 1순위 집중 개선 + 강점 TOP 2 광고 카피 활용', overallNps.nps < 20 ? '🔴 최우선' : '🟡 중기'],
+    ['⑤ 스킨케어·세제 확장 전략\n(Q20~Q23)', '스킨·세제 구매의향(혜택 포함): ' + buyPct + '% / 육아 1위: ' + fmtTop(q22BabyTop, 1) + ' / 성인 1위: ' + fmtTop(q22AdultTop, 1), buyPct >= 50 ? '교차구매 잠재력 높음(' + buyPct + '%) → 물티슈 구매자 대상 체험키트·첫구매 쿠폰 실행' : '확장 신뢰/인지도 보강 후 단계적 크로스셀링 추진', buyPct >= 50 ? '🟢 적극 추진' : '🟡 보완 후'],
+    ['⑥ 반려동물 신사업 타당성\n(Q9-1-pet·Q22-pet)', '반려동물 비중 ' + pctOf(petRows.length, totalCount) + '% (' + petRows.length + '명) / 펫 물티슈 구매·고려 ' + petBuyPct + '% / 1순위 기준: ' + fmtTop(q9PetTop, 1), petRows.length >= 5 && petBuyPct >= 50 ? '펫 전용 물티슈 출시 유망 → ' + fmtTop(q9PetTop, 1) + ' 중심 기획 착수' : '반려동물 응답 표본 확대 후 사업성 최종 판단', petBuyPct >= 50 ? '🟢 신사업 검토' : '⚪ 모니터링']
   ];
 
-  for (let i = 0; i < takeaways.length; i++) {
+  for (let i = 0; i < execSummaryRows.length; i++) {
     const rowIdx = r + i;
-    sheet.getRange(rowIdx, 1).setValue(takeaways[i][0]).setFontWeight('bold').setFontColor('#0F172A').setBackground(i % 2 === 0 ? '#FFFFFF' : '#F8FAFC');
-    sheet.getRange(rowIdx, 2, 1, 4).merge().setValue(takeaways[i][1]).setFontColor('#1E293B').setBackground(i % 2 === 0 ? '#FFFFFF' : '#F8FAFC');
-    sheet.getRange(rowIdx, 6, 1, 2).merge().setValue(takeaways[i][2]).setFontColor('#087768').setFontWeight('bold').setBackground(i % 2 === 0 ? '#F0FDF4' : '#ECFDF5');
+    const bg = i % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+    sheet.getRange(rowIdx, 1).setValue(execSummaryRows[i][0]).setFontWeight('bold').setFontColor('#0F172A').setBackground(bg);
+    sheet.getRange(rowIdx, 2, 1, 3).merge().setValue(execSummaryRows[i][1]).setFontColor('#1E293B').setBackground(bg);
+    sheet.getRange(rowIdx, 5, 1, 2).merge().setValue(execSummaryRows[i][2]).setFontColor('#087768').setFontWeight('bold').setBackground('#F0FDF4');
+    sheet.getRange(rowIdx, 7).setValue(execSummaryRows[i][3]).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#0F172A').setBackground(bg);
     sheet.getRange(rowIdx, 1, 1, 7).setFontSize(9).setWrap(true).setVerticalAlignment('middle')
       .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
-    sheet.setRowHeight(rowIdx, 36);
+    sheet.setRowHeight(rowIdx, 38);
   }
-  r += takeaways.length;
+  r += execSummaryRows.length;
   sheet.setRowHeight(r, 14);
   r++;
 
-  // ── SECTION 2: 핵심 타깃 세그먼트별 교차 비교표 ──
-  sheet.getRange(r, 1, 1, 7).merge()
-    .setValue('🔀 2. 고객 세그먼트별 교차 비교 (육아·출산 vs 성인·일반 vs 반려동물)')
-    .setBackground('#1E3A8A').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(11)
-    .setVerticalAlignment('middle');
-  sheet.setRowHeight(r, 32);
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 2: 브랜드 스위칭 & 세컨드 브랜드(멀티유징) 분석
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '🔄 2. 브랜드 경쟁력 · 스위칭(유입) & 세컨드 브랜드(멀티유징) 분석 [Q4~Q8]', '#0284C7');
+
+  sheet.getRange(r, 1, 1, 7).setValues([['분석 항목', '핵심 지표', '비중 / 규모', '상세 결과 TOP 3 (자동 집계)', '', '', '전략 포인트']]);
+  sheet.getRange(r, 4, 1, 3).merge();
+  sheet.getRange(r, 1, 1, 7).setBackground('#E0F2FE').setFontColor('#0C4A6E').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.setRowHeight(r, 24);
   r++;
 
-  const segHeaders = ['고객 세그먼트', '응답수 (비중)', 'NPS / 평균평점', '주력 구매 채널 1위', '최다 불만 요인 1위', '스킨·세제 구매의향', '세그먼트 핵심 특징'];
+  const brandRows = [
+    ['현재 주사용 브랜드 (Q4)', bebesupMainRows.length + '명', '베베숲 ' + pctOf(bebesupMainRows.length, totalCount) + '%', fmtTop(q4Top, 3), '자사 충성 고객 vs 타사 주사용 고객 비중 파악'],
+    ['타사 → 베베숲 유입 (Q5)', switchedInRows.length + '명', pctOf(switchedInRows.length, bebesupMainRows.length) + '% (베베숲 내)', fmtTop(switchedFromTop, 3), '어느 경쟁사에서 가장 많이 넘어오는지 핵심 유입원 확인'],
+    ['브랜드 변경·정착 이유 (Q6)', q6Top.length > 0 ? q6Top[0].label : '-', q6Top.length > 0 ? q6Top[0].rate + '%' : '-', fmtTop(q6Top, 3), '신규 고객 유입 광고의 최우선 셀링 포인트(USP)'],
+    ['타사 혼용 / 멀티유징 (Q7·Q8)', q7MultiRows.length + '명', multiPct + '%', fmtTop(q8Top, 3), '아기용(베베숲) 외 청소·휴대·가성비용 이탈 원인 진단'],
+    ['주력 구매 채널 (Q8-channel)', q8ChTop.length > 0 ? q8ChTop[0].label : '-', q8ChTop.length > 0 ? q8ChTop[0].rate + '%' : '-', fmtTop(q8ChTop, 3), '채널별 예산 배분 및 자사몰 전환 프로모션 기준']
+  ];
+
+  for (let i = 0; i < brandRows.length; i++) {
+    const rowIdx = r + i;
+    const bg = i % 2 === 0 ? '#FFFFFF' : '#F8FAFC';
+    sheet.getRange(rowIdx, 1).setValue(brandRows[i][0]).setFontWeight('bold').setBackground(bg);
+    sheet.getRange(rowIdx, 2).setValue(brandRows[i][1]).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#0284C7').setBackground(bg);
+    sheet.getRange(rowIdx, 3).setValue(brandRows[i][2]).setHorizontalAlignment('center').setBackground(bg);
+    sheet.getRange(rowIdx, 4, 1, 3).merge().setValue(brandRows[i][3]).setBackground(bg);
+    sheet.getRange(rowIdx, 7).setValue(brandRows[i][4]).setFontColor('#475569').setBackground(bg);
+    sheet.getRange(rowIdx, 1, 1, 7).setFontSize(9).setWrap(true).setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(rowIdx, 32);
+  }
+  r += brandRows.length;
+  sheet.setRowHeight(r, 14);
+  r++;
+
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 3: 구매 탐색 & 라인업 혼란 진단 (Q9~Q12)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '🔍 3. 구매 결정 기준 & 라인업 혼란(선택 장벽) 진단 [Q9~Q12]', '#D97706');
+
+  sheet.getRange(r, 1, 1, 7).setValues([['진단 영역', '핵심 수치', '비중', '상위 응답 TOP 3 (자동 집계)', '', '', '상세페이지·라인업 개선 시사점']]);
+  sheet.getRange(r, 4, 1, 3).merge();
+  sheet.getRange(r, 1, 1, 7).setBackground('#FEF3C7').setFontColor('#92400E').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.setRowHeight(r, 24);
+  r++;
+
+  const exploreRows = [
+    ['물티슈 구매 핵심 기준 (Q9)', q9Top.length > 0 ? q9Top[0].label : '-', q9Top.length > 0 ? q9Top[0].rate + '%' : '-', fmtTop(q9Top, 3), '상세페이지 최상단 핵심 소구 순서 재배치'],
+    ['구매 전 정보 탐색 행동 (Q10)', q10Top.length > 0 ? q10Top[0].label : '-', q10Top.length > 0 ? q10Top[0].rate + '%' : '-', fmtTop(q10Top, 3), '꼼꼼 비교형 vs 추천/습관 구매형 비중 확인'],
+    ['제품 선택 어려움 체감률 (Q11)', q11DiffRows.length + '명', diffPct + '%', '어려운 편 + 매우 어려움 합산 (' + q11DiffRows.length + '/' + totalCount + '명)', '30% 이상 시 라인업 단순화 및 선택 가이드 필수'],
+    ['선택이 어려운 핵심 이유 (Q12)', q12Top.length > 0 ? q12Top[0].label : '-', q12Top.length > 0 ? q12Top[0].rate + '%' : '-', fmtTop(q12Top, 3), '고객이 이탈하는 구체적 혼란 지점(패키지/두께/차이) 해소']
+  ];
+
+  for (let i = 0; i < exploreRows.length; i++) {
+    const rowIdx = r + i;
+    const bg = i % 2 === 0 ? '#FFFFFF' : '#FFFBEB';
+    sheet.getRange(rowIdx, 1).setValue(exploreRows[i][0]).setFontWeight('bold').setBackground(bg);
+    sheet.getRange(rowIdx, 2).setValue(exploreRows[i][1]).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#B45309').setBackground(bg);
+    sheet.getRange(rowIdx, 3).setValue(exploreRows[i][2]).setHorizontalAlignment('center').setBackground(bg);
+    sheet.getRange(rowIdx, 4, 1, 3).merge().setValue(exploreRows[i][3]).setBackground(bg);
+    sheet.getRange(rowIdx, 7).setValue(exploreRows[i][4]).setFontColor('#475569').setBackground(bg);
+    sheet.getRange(rowIdx, 1, 1, 7).setFontSize(9).setWrap(true).setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(rowIdx, 32);
+  }
+  r += exploreRows.length;
+  sheet.setRowHeight(r, 14);
+  r++;
+
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 4: NPS 추천 vs 중립 vs 비추천 결정적 차이 교차분석
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '🌿 4. NPS 등급별(추천 vs 중립 vs 비추천) 결정적 차이 교차분석 [Q16~Q18]', '#7C3AED');
+
+  sheet.getRange(r, 1, 1, 7).setValues([['NPS 고객 그룹', '응답수 (비중)', '핵심 만족 요인 1위 (Q16)', '핵심 불만 요인 1위 (Q17)', '선택 어려움률 (Q11)', '스킨·세제 구매의향', '그룹별 관리 전략']]);
+  sheet.getRange(r, 1, 1, 7).setBackground('#EDE9FE').setFontColor('#4C1D95').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.setRowHeight(r, 24);
+  r++;
+
+  const buildNpsGroupRow = (label, gRows, strategy) => {
+    const gSat = countTop(gRows, 'Q16', true);
+    const gDis = countTop(gRows, 'Q17', true);
+    const gDiff = gRows.filter(row => { const v = getColVal(row, 'Q11'); return v.includes('어려운') || v.includes('어려움'); }).length;
+    const gBuy = gRows.filter(row => { const v = getColVal(row, 'Q23'); return v && !v.includes('의향이 없다') && !v.includes('물티슈만'); }).length;
+    return [
+      label,
+      gRows.length + '명 (' + pctOf(gRows.length, totalCount) + '%)',
+      gSat.length > 0 ? gSat[0].label + ' (' + gSat[0].rate + '%)' : '-',
+      gDis.length > 0 ? gDis[0].label + ' (' + gDis[0].rate + '%)' : '-',
+      gRows.length > 0 ? pctOf(gDiff, gRows.length) + '%' : '-',
+      gRows.length > 0 ? pctOf(gBuy, gRows.length) + '%' : '-',
+      strategy
+    ];
+  };
+
+  const npsGroupData = [
+    buildNpsGroupRow('💚 추천 고객 (9~10점)', promoterRows, '팬덤·리뷰 마케팅 및 신제품 체험단 우선 타깃'),
+    buildNpsGroupRow('💛 중립 고객 (7~8점)', passiveRows, '가격·혜택·라인업 가독성 보강으로 추천 고객 전환'),
+    buildNpsGroupRow('❤️ 비추천 고객 (0~6점)', detractorRows, '핵심 불만 1순위 즉각 개선 및 1:1 심층 인터뷰 우선 접촉')
+  ];
+
+  sheet.getRange(r, 1, 3, 7).setValues(npsGroupData)
+    .setFontSize(9).setWrap(true).setVerticalAlignment('middle')
+    .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
+  sheet.getRange(r, 1, 3, 1).setFontWeight('bold').setBackground('#F8FAFC');
+  sheet.getRange(r, 2, 3, 1).setHorizontalAlignment('center').setFontWeight('bold');
+  sheet.getRange(r, 5, 3, 2).setHorizontalAlignment('center').setFontWeight('bold');
+  for (let i = 0; i < 3; i++) sheet.setRowHeight(r + i, 34);
+  r += 3;
+  sheet.setRowHeight(r, 14);
+  r++;
+
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 5: 신사업 확장 진단 (스킨케어·세제 장벽 & 혜택 탄력성 + 반려동물)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '🚀 5. 신사업 확장 진단: 스킨케어·세제 장벽 분석 & 반려동물 시장성 [Q22~Q23·Q9-1-pet]', '#087768');
+
+  sheet.getRange(r, 1, 1, 7).setValues([['신사업 확장 지표', '육아·출산 (Q22)', '성인·일반 (Q22-adult)', '전체 / 반려동물 지표', '', '', '사업성 판정 및 전략 방향']]);
+  sheet.getRange(r, 4, 1, 3).merge();
+  sheet.getRange(r, 1, 1, 7).setBackground('#CCFBF1').setFontColor('#115E59').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
+  sheet.setRowHeight(r, 24);
+  r++;
+
+  const matchRate = (targetRows, qId, keyword) => {
+    if (targetRows.length === 0) return '-';
+    const c = targetRows.filter(row => getColVal(row, qId).includes(keyword)).length;
+    return pctOf(c, targetRows.length) + '% (' + c + '명)';
+  };
+
+  const q23NoBenefit = rows.filter(row => getColVal(row, 'Q23').includes('별도 혜택')).length;
+  const q23FirstBuy = rows.filter(row => getColVal(row, 'Q23').includes('첫구매')).length;
+  const q23Trial = rows.filter(row => getColVal(row, 'Q23').includes('체험키트')).length;
+  const q23None = rows.filter(row => getColVal(row, 'Q23').includes('의향이 없다')).length;
+
+  const expansionRows = [
+    ['① 긍정 수용 ("믿고 써보고 싶다")', matchRate(babyRows, 'Q22', '써보고 싶다') !== '-' ? matchRate(babyRows, 'Q22', '사보고 싶다') : '-', matchRate(adultRows, 'Q22-adult', '써보고 싶다'), '스킨·세제 전체 구매의향: ' + buyPct + '% (' + q23BuyRows.length + '명)', '브랜드 신뢰 전이력 측정 (높을수록 크로스셀링 유리)'],
+    ['② 인지도 부족 ("오늘 처음 알았다")', matchRate(babyRows, 'Q22', '처음 알았다'), matchRate(adultRows, 'Q22-adult', '처음 알았다'), '물티슈 구매 고객 대상 동봉 리플렛·쿠폰 효과 지표', '비중 높으면 제품력보다 "알림/노출"이 최우선 과제'],
+    ['③ 전문성 우려 ("물티슈 이미지 강함")', matchRate(babyRows, 'Q22', '망설여진다'), matchRate(adultRows, 'Q22-adult', '낯설게'), '스킨케어·세제 전문 브랜딩 및 임상/성분 인증 필요도', '비중 높으면 서브브랜드 전략 또는 전문성 캠페인 필요'],
+    ['④ 혜택별 전환 탄력성 (Q23)', '무혜택 ' + pctOf(q23NoBenefit, totalCount) + '%', '첫구매 혜택 ' + pctOf(q23FirstBuy, totalCount) + '%', '체험키트 ' + pctOf(q23Trial, totalCount) + '% / 비구매 ' + pctOf(q23None, totalCount) + '%', '가장 전환 효율이 높은 프로모션(체험키트 vs 첫구매 할인) 선택'],
+    ['⑤ 반려동물 펫 물티슈 (Q22-pet·Q9-1)', '펫 고객 ' + petRows.length + '명', '긍정+고려 ' + petBuyPct + '%', '펫 구매 핵심기준 TOP 2: ' + fmtTop(q9PetTop, 2), '반려동물 전용 물티슈 출시 여부 및 핵심 소구점 확정']
+  ];
+
+  for (let i = 0; i < expansionRows.length; i++) {
+    const rowIdx = r + i;
+    const bg = i % 2 === 0 ? '#FFFFFF' : '#F0FDF4';
+    sheet.getRange(rowIdx, 1).setValue(expansionRows[i][0]).setFontWeight('bold').setBackground(bg);
+    sheet.getRange(rowIdx, 2).setValue(expansionRows[i][1]).setHorizontalAlignment('center').setFontWeight('bold').setBackground(bg);
+    sheet.getRange(rowIdx, 3).setValue(expansionRows[i][2]).setHorizontalAlignment('center').setFontWeight('bold').setBackground(bg);
+    sheet.getRange(rowIdx, 4, 1, 3).merge().setValue(expansionRows[i][3]).setBackground(bg);
+    sheet.getRange(rowIdx, 7).setValue(expansionRows[i][4]).setFontColor('#475569').setBackground(bg);
+    sheet.getRange(rowIdx, 1, 1, 7).setFontSize(9).setWrap(true).setVerticalAlignment('middle')
+      .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
+    sheet.setRowHeight(rowIdx, 34);
+  }
+  r += expansionRows.length;
+  sheet.setRowHeight(r, 14);
+  r++;
+
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 6: 고객 세그먼트별 종합 교차 비교 (육아 vs 성인 vs 반려동물)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '🔀 6. 고객 세그먼트별 종합 교차 비교 (육아·출산 vs 성인·일반 vs 반려동물)', '#1E3A8A');
+
+  const segHeaders = ['고객 세그먼트', '응답수 (비중)', 'NPS / 평균평점', '주력 구매 채널 1위', '최다 불만 요인 1위', '스킨·세제 구매의향', '세그먼트 타깃 전략'];
   sheet.getRange(r, 1, 1, 7).setValues([segHeaders])
-    .setBackground('#E2E8F0').setFontColor('#1E293B').setFontWeight('bold').setFontSize(9)
+    .setBackground('#DBEAFE').setFontColor('#1E3A8A').setFontWeight('bold').setFontSize(9)
     .setHorizontalAlignment('center').setVerticalAlignment('middle');
   sheet.setRowHeight(r, 24);
   r++;
 
   const buildSegRow = (name, segRows, noteText) => {
-    const pct = totalCount > 0 ? Math.round((segRows.length / totalCount) * 100) : 0;
+    const pct = pctOf(segRows.length, totalCount);
     const snps = calcNps(segRows);
     const ch1 = countTop(segRows, 'Q8-channel', false);
     const dis1 = countTop(segRows, 'Q17', true);
     const buyCnt = segRows.filter(row => { const v = getColVal(row, 'Q23'); return v && !v.includes('의향이 없다') && !v.includes('물티슈만'); }).length;
-    const buyPct = segRows.length > 0 ? Math.round((buyCnt / segRows.length) * 100) : 0;
     return [
       name,
       segRows.length + '명 (' + pct + '%)',
       segRows.length > 0 ? ((snps.nps >= 0 ? '+' : '') + snps.nps + '점 / ' + snps.avg + '점') : '-',
       ch1.length > 0 ? ch1[0].label + ' (' + ch1[0].rate + '%)' : '-',
       dis1.length > 0 ? dis1[0].label + ' (' + dis1[0].rate + '%)' : '-',
-      segRows.length > 0 ? buyPct + '% (' + buyCnt + '명)' : '-',
+      segRows.length > 0 ? pctOf(buyCnt, segRows.length) + '% (' + buyCnt + '명)' : '-',
       noteText
     ];
   };
 
   const segData = [
-    buildSegRow('👶 육아·출산 고객', babyRows, '아기 스킨케어·세제 교차구매 핵심 타깃'),
-    buildSegRow('🧑 성인·1~2인가구 고객', adultRows, '일상 위생·가정용 생활용품 확장 타깃'),
-    buildSegRow('🐾 반려동물 케어 고객', petRows, '펫 전용 물티슈 신사업 테스트 타깃')
+    buildSegRow('👶 육아·출산 고객', babyRows, '아기 스킨케어·세제 교차구매 및 대용량 정기구독 핵심'),
+    buildSegRow('🧑 성인·1~2인가구 고객', adultRows, '일상 위생·소포장·가정용 생활용품 확장 타깃'),
+    buildSegRow('🐾 반려동물 케어 고객', petRows, '펫 전용 물티슈 및 무향·저자극 펫케어 신사업 타깃')
   ];
 
-  sheet.getRange(r, 1, segData.length, 7).setValues(segData)
+  sheet.getRange(r, 1, 3, 7).setValues(segData)
     .setFontSize(9).setWrap(true).setVerticalAlignment('middle')
     .setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
-  sheet.getRange(r, 1, segData.length, 1).setFontWeight('bold').setBackground('#F8FAFC');
-  sheet.getRange(r, 2, segData.length, 2).setHorizontalAlignment('center');
-  sheet.getRange(r, 6, segData.length, 1).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#087768');
-  for (let i = 0; i < segData.length; i++) sheet.setRowHeight(r + i, 32);
-  r += segData.length;
+  sheet.getRange(r, 1, 3, 1).setFontWeight('bold').setBackground('#F8FAFC');
+  sheet.getRange(r, 2, 3, 2).setHorizontalAlignment('center');
+  sheet.getRange(r, 6, 3, 1).setHorizontalAlignment('center').setFontWeight('bold').setFontColor('#087768');
+  for (let i = 0; i < 3; i++) sheet.setRowHeight(r + i, 32);
+  r += 3;
   sheet.setRowHeight(r, 14);
   r++;
 
-  // ── SECTION 3: 보고서 첨부용 핵심 요약 데이터 & 시각화 차트 3종 ──
-  sheet.getRange(r, 1, 1, 7).merge()
-    .setValue('📊 3. 주요 지표 시각화 요약 (보고서 차트 자동 연동)')
-    .setBackground('#059669').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(11)
-    .setVerticalAlignment('middle');
-  sheet.setRowHeight(r, 32);
-  r++;
-
-  // 차트용 요약 데이터 테이블 3개를 나란히(A:B, D:E, F:G) 배치
-  const chartTableStart = r;
-  sheet.getRange(r, 1, 1, 2).setValues([['고객 유형 (Q1)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center');
-  sheet.getRange(r, 4, 1, 2).setValues([['주력 구매 채널 (Q8)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center');
-  sheet.getRange(r, 6, 1, 2).setValues([['스킨·세제 구매의향 (Q23)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center');
-  sheet.setRowHeight(r, 22);
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 7: 보고서 첨부용 핵심 시각화 차트 6종 (자동 연동)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '📊 7. 임원 보고서 첨부용 핵심 시각화 차트 6종 (실시간 자동 연동)', '#059669');
 
   const getOptsFor = qId => {
     const found = qList.find(q => q.id === qId);
     return found && Array.isArray(found.options) ? found.options : [];
   };
-
-  const buildChartRows = (qId, isMulti) => {
+  const buildChartRows = (targetRows, qId, isMulti, maxItems) => {
     const opts = getOptsFor(qId);
-    const counted = countTop(rows, qId, isMulti);
+    const counted = countTop(targetRows, qId, isMulti);
     const map = {};
     counted.forEach(c => { map[c.label] = c.count; });
-    return opts.slice(0, 7).map(opt => [opt, map[opt] || 0]);
+    return opts.slice(0, maxItems || 7).map(opt => [opt, map[opt] || 0]);
   };
 
-  const c1Rows = buildChartRows('Q1', true);
-  const c2Rows = buildChartRows('Q8-channel', false);
-  const c3Rows = buildChartRows('Q23', false);
-  const maxChartRows = Math.max(c1Rows.length, c2Rows.length, c3Rows.length, 4);
+  // 차트 데이터 블록 1 (Q1, Q8-channel, Q17)
+  const block1Start = r;
+  sheet.getRange(block1Start, 1, 1, 2).setValues([['고객 유형 (Q1)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.getRange(block1Start, 4, 1, 2).setValues([['주력 구매 채널 (Q8)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.getRange(block1Start, 6, 1, 2).setValues([['베베숲 불만 요인 (Q17)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.setRowHeight(block1Start, 20);
 
-  if (c1Rows.length > 0) sheet.getRange(chartTableStart + 1, 1, c1Rows.length, 2).setValues(c1Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
-  if (c2Rows.length > 0) sheet.getRange(chartTableStart + 1, 4, c2Rows.length, 2).setValues(c2Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
-  if (c3Rows.length > 0) sheet.getRange(chartTableStart + 1, 6, c3Rows.length, 2).setValues(c3Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  const c1Rows = buildChartRows(rows, 'Q1', true, 7);
+  const c2Rows = buildChartRows(rows, 'Q8-channel', false, 7);
+  const c3Rows = buildChartRows(rows, 'Q17', true, 7);
+  const b1Max = Math.max(c1Rows.length, c2Rows.length, c3Rows.length, 4);
 
-  for (let i = 1; i <= maxChartRows; i++) sheet.setRowHeight(chartTableStart + i, 20);
+  if (c1Rows.length > 0) sheet.getRange(block1Start + 1, 1, c1Rows.length, 2).setValues(c1Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  if (c2Rows.length > 0) sheet.getRange(block1Start + 1, 4, c2Rows.length, 2).setValues(c2Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  if (c3Rows.length > 0) sheet.getRange(block1Start + 1, 6, c3Rows.length, 2).setValues(c3Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  for (let i = 1; i <= b1Max; i++) sheet.setRowHeight(block1Start + i, 19);
 
-  // 차트 영역 (테이블 바로 아래 14행 확보)
-  const chartAnchorRow = chartTableStart + maxChartRows + 2;
+  // 차트 데이터 블록 2 (Q22, Q23, Q22-pet)
+  const block2Start = block1Start + b1Max + 2;
+  sheet.getRange(block2Start, 1, 1, 2).setValues([['육아 확장 반응 (Q22)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.getRange(block2Start, 4, 1, 2).setValues([['스킨·세제 구매의향 (Q23)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.getRange(block2Start, 6, 1, 2).setValues([['펫 물티슈 구매의향 (Q22-pet)', '응답수']]).setBackground('#F1F5F9').setFontWeight('bold').setFontSize(8).setHorizontalAlignment('center');
+  sheet.setRowHeight(block2Start, 20);
+
+  const c4Rows = buildChartRows(babyRows, 'Q22', false, 5);
+  const c5Rows = buildChartRows(rows, 'Q23', false, 5);
+  const c6Rows = buildChartRows(petRows, 'Q22-pet', false, 5);
+  const b2Max = Math.max(c4Rows.length, c5Rows.length, c6Rows.length, 4);
+
+  if (c4Rows.length > 0) sheet.getRange(block2Start + 1, 1, c4Rows.length, 2).setValues(c4Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  if (c5Rows.length > 0) sheet.getRange(block2Start + 1, 4, c5Rows.length, 2).setValues(c5Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  if (c6Rows.length > 0) sheet.getRange(block2Start + 1, 6, c6Rows.length, 2).setValues(c6Rows).setFontSize(8).setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
+  for (let i = 1; i <= b2Max; i++) sheet.setRowHeight(block2Start + i, 19);
+
+  // 차트 6종 배치 (2행 x 3열)
+  const chartRow1 = block2Start + b2Max + 2;
+  const chartRow2 = chartRow1 + 13;
 
   try {
     if (c1Rows.length > 0) {
-      const chart1 = sheet.newChart()
-        .setChartType(Charts.ChartType.PIE)
-        .addRange(sheet.getRange(chartTableStart, 1, c1Rows.length + 1, 2))
-        .setPosition(chartAnchorRow, 1, 0, 0)
-        .setOption('title', '고객 유형 분포 (Q1)')
-        .setOption('pieHole', 0.4)
-        .setOption('width', 360)
-        .setOption('height', 240)
-        .setOption('legend', { position: 'right', textStyle: { fontSize: 9 } })
-        .build();
-      sheet.insertChart(chart1);
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.PIE)
+        .addRange(sheet.getRange(block1Start, 1, c1Rows.length + 1, 2))
+        .setPosition(chartRow1, 1, 0, 0).setOption('title', '① 고객 유형 분포 (Q1)').setOption('pieHole', 0.4)
+        .setOption('width', 360).setOption('height', 235).setOption('legend', { position: 'right', textStyle: { fontSize: 9 } }).build());
     }
-
     if (c2Rows.length > 0) {
-      const chart2 = sheet.newChart()
-        .setChartType(Charts.ChartType.BAR)
-        .addRange(sheet.getRange(chartTableStart, 4, c2Rows.length + 1, 2))
-        .setPosition(chartAnchorRow, 4, 0, 0)
-        .setOption('title', '주력 구매 채널 (Q8-channel)')
-        .setOption('colors', ['#0284C7'])
-        .setOption('width', 350)
-        .setOption('height', 240)
-        .setOption('legend', { position: 'none' })
-        .build();
-      sheet.insertChart(chart2);
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.BAR)
+        .addRange(sheet.getRange(block1Start, 4, c2Rows.length + 1, 2))
+        .setPosition(chartRow1, 4, 0, 0).setOption('title', '② 주력 구매 채널 (Q8-channel)').setOption('colors', ['#0284C7'])
+        .setOption('width', 350).setOption('height', 235).setOption('legend', { position: 'none' }).build());
     }
-
     if (c3Rows.length > 0) {
-      const chart3 = sheet.newChart()
-        .setChartType(Charts.ChartType.COLUMN)
-        .addRange(sheet.getRange(chartTableStart, 6, c3Rows.length + 1, 2))
-        .setPosition(chartAnchorRow, 6, 0, 0)
-        .setOption('title', '스킨케어·세제 구매 의향 (Q23)')
-        .setOption('colors', ['#087768'])
-        .setOption('width', 360)
-        .setOption('height', 240)
-        .setOption('legend', { position: 'none' })
-        .build();
-      sheet.insertChart(chart3);
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.BAR)
+        .addRange(sheet.getRange(block1Start, 6, c3Rows.length + 1, 2))
+        .setPosition(chartRow1, 6, 0, 0).setOption('title', '③ 베베숲 불만/개선 요인 (Q17)').setOption('colors', ['#DC2626'])
+        .setOption('width', 360).setOption('height', 235).setOption('legend', { position: 'none' }).build());
+    }
+    if (c4Rows.length > 0) {
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.PIE)
+        .addRange(sheet.getRange(block2Start, 1, c4Rows.length + 1, 2))
+        .setPosition(chartRow2, 1, 0, 0).setOption('title', '④ 스킨·세제 확장 장벽 (Q22)').setOption('pieHole', 0.4)
+        .setOption('width', 360).setOption('height', 235).setOption('legend', { position: 'right', textStyle: { fontSize: 9 } }).build());
+    }
+    if (c5Rows.length > 0) {
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.COLUMN)
+        .addRange(sheet.getRange(block2Start, 4, c5Rows.length + 1, 2))
+        .setPosition(chartRow2, 4, 0, 0).setOption('title', '⑤ 스킨·세제 혜택별 구매의향 (Q23)').setOption('colors', ['#087768'])
+        .setOption('width', 350).setOption('height', 235).setOption('legend', { position: 'none' }).build());
+    }
+    if (c6Rows.length > 0) {
+      sheet.insertChart(sheet.newChart().setChartType(Charts.ChartType.COLUMN)
+        .addRange(sheet.getRange(block2Start, 6, c6Rows.length + 1, 2))
+        .setPosition(chartRow2, 6, 0, 0).setOption('title', '⑥ 반려동물 물티슈 구매의향 (Q22-pet)').setOption('colors', ['#EA580C'])
+        .setOption('width', 360).setOption('height', 235).setOption('legend', { position: 'none' }).build());
     }
   } catch (chartErr) {
     Logger.log('차트 생성 참고: ' + chartErr.message);
   }
 
-  r = chartAnchorRow + 13;
+  r = chartRow2 + 13;
 
-  // ── SECTION 4: 최신 고객 생생 제언 하이라이트 (TOP 5) ──
-  sheet.getRange(r, 1, 1, 7).merge()
-    .setValue('💬 4. 고객 생생 목소리 하이라이트 (최신 VOC TOP 5)')
-    .setBackground('#D97706').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(11)
-    .setVerticalAlignment('middle');
-  sheet.setRowHeight(r, 32);
-  r++;
+  // ══════════════════════════════════════════════════════════════
+  // SECTION 8: 고객 생생 목소리 & 경쟁사 VOC 하이라이트 (최신 TOP 8)
+  // ══════════════════════════════════════════════════════════════
+  r = addSectionBanner(r, '💬 8. 고객 생생 목소리 & 경쟁사 브랜드 VOC 하이라이트 (최신 TOP 8)', '#B45309');
 
-  sheet.getRange(r, 1, 1, 7).setValues([['구분 / 고객유형', 'NPS 점수', '추천·비추천 핵심 이유 (Q19)', '', '베베숲 개선점 및 신제품 제언 (Q24)', '', '']]);
-  sheet.getRange(r, 3, 1, 2).merge();
-  sheet.getRange(r, 5, 1, 3).merge();
+  sheet.getRange(r, 1, 1, 7).setValues([['고객유형 (Q1)', 'NPS', '혼동 제품 (Q15)', '추천/비추천 이유 (Q19)', '타사 스킨·세제 (Q20·Q21)', '개선점 및 신제품 제언 (Q24)', '']]);
+  sheet.getRange(r, 6, 1, 2).merge();
   sheet.getRange(r, 1, 1, 7).setBackground('#FEF3C7').setFontColor('#92400E').setFontWeight('bold').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle');
   sheet.setRowHeight(r, 24);
   r++;
 
   const vocRows = rows
-    .filter(row => getColVal(row, 'Q24') || getColVal(row, 'Q19'))
-    .slice(-5)
+    .filter(row => getColVal(row, 'Q24') || getColVal(row, 'Q19') || getColVal(row, 'Q15'))
+    .slice(-8)
     .reverse();
 
   if (vocRows.length === 0) {
     sheet.getRange(r, 1, 1, 7).merge()
-      .setValue('아직 접수된 주관식 의견이 없습니다. 설문 응답이 쌓이면 최신 고객 제언 TOP 5가 이곳에 자동으로 표시됩니다.')
+      .setValue('아직 접수된 주관식 의견이 없습니다. 고객 응답이 쌓이면 최신 혼동 제품·타사 브랜드·신제품 제언 TOP 8이 자동으로 채워집니다.')
       .setFontColor('#64748B').setFontSize(9).setHorizontalAlignment('center').setVerticalAlignment('middle')
       .setBackground('#F8FAFC').setBorder(true, true, true, true, true, true, '#CBD5E1', SpreadsheetApp.BorderStyle.SOLID);
     sheet.setRowHeight(r, 34);
@@ -959,16 +1142,23 @@ function refreshExecutiveReport(book, questions, sections) {
       const rowIdx = r + i;
       const cType = getColVal(vr, 'Q1') || String(vr[3] || '-');
       const score = getColVal(vr, 'Q18') || '-';
+      const q15 = getColVal(vr, 'Q15') || '-';
       const q19 = getColVal(vr, 'Q19') || '-';
+      const compSkin = getColVal(vr, 'Q20') || getColVal(vr, 'Q20-adult');
+      const compDet = getColVal(vr, 'Q21') || getColVal(vr, 'Q21-adult');
+      const compStr = [compSkin ? '[스킨] ' + compSkin : '', compDet ? '[세제] ' + compDet : ''].filter(Boolean).join('\n') || '-';
       const q24 = getColVal(vr, 'Q24') || '-';
+
       sheet.getRange(rowIdx, 1).setValue(cType);
       sheet.getRange(rowIdx, 2).setValue(score + '점').setHorizontalAlignment('center').setFontWeight('bold');
-      sheet.getRange(rowIdx, 3, 1, 2).merge().setValue(q19);
-      sheet.getRange(rowIdx, 5, 1, 3).merge().setValue(q24);
-      sheet.getRange(rowIdx, 1, 1, 7).setFontSize(9).setWrap(true).setVerticalAlignment('middle')
+      sheet.getRange(rowIdx, 3).setValue(q15);
+      sheet.getRange(rowIdx, 4).setValue(q19);
+      sheet.getRange(rowIdx, 5).setValue(compStr);
+      sheet.getRange(rowIdx, 6, 1, 2).merge().setValue(q24);
+      sheet.getRange(rowIdx, 1, 1, 7).setFontSize(8.5).setWrap(true).setVerticalAlignment('middle')
         .setBackground(i % 2 === 0 ? '#FFFFFF' : '#FFFBEB')
         .setBorder(true, true, true, true, true, true, '#E2E8F0', SpreadsheetApp.BorderStyle.SOLID);
-      sheet.setRowHeight(rowIdx, 36);
+      sheet.setRowHeight(rowIdx, 42);
     }
   }
 }
