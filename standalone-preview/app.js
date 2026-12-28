@@ -688,6 +688,11 @@
       console.warn("Spreadsheet submit error:", e);
     }
 
+    // 제출 전송 즉시 브라우저 임시 저장소(localStorage)에서 개인정보/응답 흔적 자동 삭제
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch (e) {}
+
     // 짧은 저장 애니메이션(0.7초) 후 즉시 완료 화면 전환
     await new Promise(resolve => setTimeout(resolve, 700));
 
