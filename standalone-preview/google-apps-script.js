@@ -610,9 +610,9 @@ function doPost(e) {
 
     rawSheet.getRange(rawSheet.getLastRow() + 1, 1, 1, rawRow.length).setValues([rawRow]);
 
-    // 2. [🎙️ 1대1_심층인터뷰_대상자] 자동 적재 (Q25 참여 의향 '네'인 경우)
+    // 2. [🎙️ 1대1_심층인터뷰_대상자] 자동 적재 (Q25 참여 의향 '네 / 적극 참여'인 경우)
     const interviewAgree = String(data.answers['Q25-interview'] || data.answers['Q24-interview'] || '');
-    if (interviewAgree.includes('네') || interviewAgree.includes('참여')) {
+    if (interviewAgree.includes('네') || interviewAgree.includes('적극 참여')) {
       const intNextRow = Math.max(2, interviewSheet.getLastRow() + 1);
       const intIndex = intNextRow - 1;
       const intRow = [

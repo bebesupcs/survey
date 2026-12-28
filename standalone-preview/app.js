@@ -669,7 +669,7 @@
     }
 
     const interviewKey = Object.keys(answers).find(k => k.endsWith("-interview"));
-    const interviewJoined = interviewKey && typeof answers[interviewKey] === "string" && answers[interviewKey].includes("참여");
+    const interviewJoined = interviewKey && typeof answers[interviewKey] === "string" && (answers[interviewKey].includes("네") || answers[interviewKey].includes("적극 참여"));
 
     sectionContentEl.innerHTML = `
       <div class="success-card">
