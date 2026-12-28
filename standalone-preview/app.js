@@ -621,6 +621,15 @@
   // Survey Submit Completion
   // Survey Submit Completion
   async function submitSurvey() {
+    // 현재 화면 조건상 숨겨진 문항의 잔여(이전 선택) 답변은 제출 전 완전 제거
+    SURVEY_QUESTIONS.forEach(q => {
+      if (!isQuestionVisible(q)) {
+        delete answers[q.id];
+        delete answers[q.id + "_other"];
+      }
+    });
+    saveState();
+
     isCompleted = true;
     prevBtn.style.display = "none";
     nextBtn.style.display = "none";
