@@ -636,37 +636,87 @@
     `;
     window.scrollTo({ top: 0, behavior: "smooth" });
 
-    // Send to Google Sheets via Netlify Function /api/submit or direct Google Apps Script
+    // Send to Google Sheets immediately in background (non-blocking for instant UX)
     try {
       const respId = `bebesup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const payload = {
         action: "submit",
         id: respId,
         submittedAt: new Date().toISOString(),
-        version: "20261111_v1",
+        version: "20261228_v1",
         answers: answers,
         questions: SURVEY_QUESTIONS
       };
+      const payloadStr = JSON.stringify(payload);
+      const gasUrl = "https://script.google.com/macros/s/AKfycbzRi-LZcXlrzGYtUaSzfOvYNwbSDku7kphfKX7smZXotDkEUhv_yFaB4v5NwaGfsqt-/exec";
 
-      const res = await fetch("/api/submit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      }).catch(() => null);
-
-      if (!res || !res.ok) {
-        // Direct fallback to Google Apps Script for GitHub Pages
-        const gasUrl = "https://script.google.com/macros/s/AKfycbzRi-LZcXlrzGYtUaSzfOvYNwbSDku7kphfKX7smZXotDkEUhv_yFaB4v5NwaGfsqt-/exec";
-        await fetch(gasUrl, {
+      if (location.hostname === "bebesup-survey.netlify.app") {
+        fetch("/api/submit", {
+          method: "POST",
+          keepalive: true,
+          headers: { "Content-Type": "application/json" },
+          body: payloadStr
+        }).catch(() => {
+          fetch(gasUrl, {
+            method: "POST",
+            mode: "no-cors",
+            keepalive: true,
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: payloadStr
+          }).catch(err => console.warn("GAS fallback err:", err));
+        });
+      } else {
+        // GitHub Pages & 기타 환경: 불필요한 404 왕복 없이 Google Apps Script로 즉시 전송
+        fetch(gasUrl, {
           method: "POST",
           mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        }).catch(err => console.warn("GAS fallback err:", err));
+          keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: payloadStr
+        }).catch(err => console.warn("GAS submit err:", err));
       }
     } catch (e) {
       console.warn("Spreadsheet submit error:", e);
     }
+
+    // 짧은 저장 애니메이션(0.7초) 후 즉시 완료 화면 전환
+    await new Promise(resolve => setTimeout(resolve, 700));
+
+    const escapeHtml = (str) => String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+    const summaryItemsHtml = SURVEY_QUESTIONS.map(q => {
+      const val = answers[q.id];
+      if (val === undefined || val === null || val === "" || (Array.isArray(val) && val.length === 0)) {
+        return "";
+      }
+      const otherVal = (answers[q.id + "_other"] || "").trim();
+      let answerHtml = "";
+      if (Array.isArray(val)) {
+        answerHtml = `<div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;">` +
+          val.map(v => `<span style="display:inline-block; background:#edf7f3; color:#087768; font-weight:600; font-size:13px; padding:4px 10px; border-radius:999px; border:1px solid #cce7dd;">${escapeHtml(v)}</span>`).join("") +
+          `</div>`;
+      } else if (q.type === "score") {
+        answerHtml = `<div style="margin-top:6px;"><span style="display:inline-block; background:#087768; color:#fff; font-weight:700; font-size:13px; padding:4px 12px; border-radius:999px;">${escapeHtml(val)}점 / 10점</span></div>`;
+      } else {
+        answerHtml = `<div style="margin-top:6px; font-size:14px; color:#173a31; font-weight:600; line-height:1.5; white-space:pre-wrap;">${escapeHtml(val)}</div>`;
+      }
+      if (otherVal) {
+        answerHtml += `<div style="margin-top:6px; font-size:13px; color:#4b635b; background:#fff; border:1px dashed #c8dbd4; border-radius:8px; padding:6px 10px;">기타 입력: ${escapeHtml(otherVal)}</div>`;
+      }
+      return `
+        <div style="padding:12px 14px; background:#ffffff; border:1px solid #e3ece8; border-radius:10px; margin-bottom:10px;">
+          <div style="font-size:12px; color:#5a746c; font-weight:600; line-height:1.4;">
+            <span style="display:inline-block; background:#e6f4ef; color:#087768; font-weight:800; padding:1px 7px; border-radius:6px; margin-right:6px;">${escapeHtml(q.id)}</span>
+            ${escapeHtml(q.title)}
+          </div>
+          ${answerHtml}
+        </div>
+      `;
+    }).filter(Boolean).join("");
 
     const interviewKey = Object.keys(answers).find(k => k.endsWith("-interview"));
     const interviewVal = interviewKey && typeof answers[interviewKey] === "string" ? answers[interviewKey] : "";
@@ -688,9 +738,11 @@
           <button type="button" class="btn secondary" id="reset-survey-btn">🔄 처음부터 다시 작성</button>
         </div>
 
-        <details style="margin-top:30px; text-align:left; background:#f9fbfa; border:1px solid #dce5e1; border-radius:10px; padding:16px;">
-          <summary style="cursor:pointer; font-weight:600; color:var(--text-main);">내가 작성한 응답 데이터 전체 확인</summary>
-          <pre style="margin-top:12px; font-size:13px; color:#2c3e38; overflow-x:auto;">${JSON.stringify(answers, null, 2)}</pre>
+        <details style="margin-top:28px; text-align:left; background:#f6faf8; border:1px solid #d5e5de; border-radius:14px; padding:16px 18px;">
+          <summary style="cursor:pointer; font-weight:700; color:#173a31; font-size:14px;">📋 내가 작성한 응답 내용 확인하기</summary>
+          <div style="margin-top:14px;">
+            ${summaryItemsHtml || '<p style="font-size:13px; color:#64748b;">작성된 응답이 없습니다.</p>'}
+          </div>
         </details>
       </div>
     `;
