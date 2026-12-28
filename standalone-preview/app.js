@@ -669,7 +669,9 @@
     }
 
     const interviewKey = Object.keys(answers).find(k => k.endsWith("-interview"));
-    const interviewJoined = interviewKey && typeof answers[interviewKey] === "string" && (answers[interviewKey].includes("네") || answers[interviewKey].includes("적극 참여"));
+    const interviewVal = interviewKey && typeof answers[interviewKey] === "string" ? answers[interviewKey] : "";
+    const interviewJoined = interviewVal.includes("네") || interviewVal.includes("적극 참여");
+    const declinedAll = interviewVal.includes("둘 다 참여하지");
 
     sectionContentEl.innerHTML = `
       <div class="success-card">
@@ -679,12 +681,10 @@
           남겨주신 솔직한 평가와 뼈아픈 조언은 베베숲이 앞으로 고객님께 꼭 필요한 브랜드로 변화하는 데 가장 중요한 나침반이 됩니다.<br/>
           보내주신 마음에 깊이 감사드립니다.
         </p>
-        <p style="margin-top:16px; font-weight:700; color:var(--primary); font-size:15px;">🎁 설문 참여 경품 추첨 결과는 입력해주신 연락처로 개별 안내드립니다.</p>
-        ${interviewJoined ? `<p style="margin-top:8px; font-weight:700; color:#173a31; font-size:15px;">🎙️ 1:1 심층 인터뷰 대상자로 선정되실 경우, 별도로 연락드리겠습니다. (프리미엄 선물 세트 3종 중 택1 증정)</p>` : ""}
+        ${!declinedAll ? `<p style="margin-top:16px; font-weight:700; color:var(--primary); font-size:15px;">🎁 설문 참여 경품 추첨 결과는 입력해주신 연락처로 개별 안내드립니다.</p>` : ""}
+        ${interviewJoined ? `<p style="margin-top:8px; font-weight:700; color:#173a31; font-size:15px;">🎙️ 1:1 심층 인터뷰 대상자로 선정되실 경우, 별도로 연락드리겠습니다.<br/><span style="white-space:nowrap;">(프리미엄 선물 세트 3종 중 택1 증정)</span></p>` : ""}
         
         <div class="success-actions">
-          <button type="button" class="btn primary" id="export-json-btn">📥 응답 결과 JSON 다운로드</button>
-          <button type="button" class="btn secondary" id="copy-json-btn">📋 클립보드 복사</button>
           <button type="button" class="btn secondary" id="reset-survey-btn">🔄 처음부터 다시 작성</button>
         </div>
 
@@ -694,22 +694,6 @@
         </details>
       </div>
     `;
-
-    document.getElementById("export-json-btn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(answers, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `bebesup_comprehensive_survey_${Date.now()}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    document.getElementById("copy-json-btn").addEventListener("click", () => {
-      navigator.clipboard.writeText(JSON.stringify(answers, null, 2)).then(() => {
-        alert("응답 결과가 클립보드에 복사되었습니다!");
-      });
-    });
 
     document.getElementById("reset-survey-btn").addEventListener("click", () => {
       if (confirm("정말로 답변을 초기화하고 처음부터 다시 작성하시겠습니까?")) {
