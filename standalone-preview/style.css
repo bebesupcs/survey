@@ -613,6 +613,7 @@ footer {
   text-align: center;
   padding: 24px 8px 16px;
   word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .success-card .eyebrow {
@@ -626,8 +627,10 @@ footer {
   font-size: 26px;
   margin: 12px 0 14px;
   color: #133129;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.6px;
   line-height: 1.35;
+  word-break: keep-all;
+  text-wrap: balance;
 }
 
 .success-card .success-lead {
@@ -637,6 +640,7 @@ footer {
   max-width: 460px;
   margin: 0 auto;
   word-break: keep-all;
+  text-wrap: balance;
 }
 
 .success-notice-box {
@@ -647,7 +651,7 @@ footer {
   border: 1px solid #d8ebe4;
   border-radius: 14px;
   display: grid;
-  gap: 8px;
+  gap: 10px;
   text-align: left;
 }
 
@@ -670,7 +674,7 @@ footer {
 
 .success-notice-sub {
   display: block;
-  margin-top: 2px;
+  margin-top: 3px;
   font-size: 13px;
   font-weight: 500;
   color: #4d6b62;
@@ -691,8 +695,8 @@ footer {
   gap: 24px;
   max-width: 540px;
   margin: 22px auto 0;
-  padding: 22px 26px;
-  background: linear-gradient(135deg, #002b11 0%, #023b19 55%, #075729 100%);
+  padding: 24px 26px;
+  background: linear-gradient(135deg, #002b11 0%, #002b11 42%, #054720 100%);
   border: 1px solid rgba(163, 230, 53, 0.35);
   border-radius: 18px;
   box-shadow: 0 12px 28px rgba(0, 43, 17, 0.2);
@@ -737,19 +741,19 @@ footer {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 4px 11px;
   border-radius: 999px;
   background: rgba(163, 230, 53, 0.16);
-  border: 1px solid rgba(190, 242, 100, 0.4);
+  border: 1px solid rgba(190, 242, 100, 0.42);
   color: #d9f99d;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.2px;
-  margin-bottom: 8px;
+  margin-bottom: 9px;
 }
 
 .promo-event-title {
-  font-size: 20px;
+  font-size: 21px;
   font-weight: 800;
   color: #ffffff;
   line-height: 1.3;
@@ -785,17 +789,18 @@ footer {
 
 .promo-event-sub {
   font-size: 13px;
-  color: rgba(255, 255, 255, 0.84);
-  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1.55;
   margin: 0 0 14px;
   word-break: keep-all;
+  text-wrap: balance;
 }
 
 .promo-event-cta {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 9px 18px;
   border-radius: 999px;
   background: #ffffff;
   color: #013316;
@@ -811,11 +816,38 @@ footer {
 }
 
 @media (max-width: 640px) {
+  .success-card {
+    padding: 16px 2px 10px;
+  }
+
+  .success-card h2 {
+    font-size: 21px;
+    line-height: 1.4;
+  }
+
+  .success-card .success-lead {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+
+  .success-card .success-lead br {
+    display: none;
+  }
+
+  .success-notice-box {
+    padding: 14px 15px;
+  }
+
+  .success-notice-item {
+    font-size: 13px;
+  }
+
   .promo-event-banner {
     flex-direction: column;
     text-align: center;
-    padding: 22px 18px;
+    padding: 22px 18px 24px;
     gap: 14px;
+    background: linear-gradient(180deg, #002b11 0%, #002b11 45%, #054720 100%);
   }
 
   .promo-event-img-wrap {
@@ -823,8 +855,16 @@ footer {
     height: 112px;
   }
 
+  .promo-event-title {
+    font-size: 19px;
+  }
+
   .promo-event-benefits {
     justify-content: center;
+  }
+
+  .promo-event-sub {
+    font-size: 12.5px;
   }
 }
 

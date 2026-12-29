@@ -774,14 +774,14 @@
             <img src="./sooper-sale-banner.jpg" alt="베베숲 숲퍼세일" />
           </div>
           <div class="promo-event-content">
-            <div class="promo-event-badge">🌿 이번 주 한정 프로모션</div>
+            <div class="promo-event-badge">🌿 12/28 ~ 12/30 한정 프로모션</div>
             <h3 class="promo-event-title">베베숲 숲퍼데이</h3>
             <div class="promo-event-benefits">
               <span class="promo-benefit-pill">20% 할인</span>
               <span class="promo-benefit-plus">+</span>
               <span class="promo-benefit-pill">20% 적립</span>
             </div>
-            <p class="promo-event-sub">이번 주 한정, 숲퍼데이 더블 혜택도 함께 만나보세요.</p>
+            <p class="promo-event-sub">12/28~12/30 단 3일간, 숲퍼데이 더블 혜택도 함께 만나보세요.</p>
             <span class="promo-event-cta">혜택 바로 보기 →</span>
           </div>
         </a>
