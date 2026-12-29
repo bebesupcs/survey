@@ -423,7 +423,7 @@
             }).join("")}
           </div>
           <div class="score-scale-labels">
-            <span>0점 · 전혀 추천하지 않음</span>
+            <span>1점 · 전혀 추천하지 않음</span>
             <span>10점 · 적극 추천함</span>
           </div>
         `;

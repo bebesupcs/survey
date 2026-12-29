@@ -458,10 +458,10 @@ legend small b {
   box-shadow: 0 0 0 3px rgba(8, 119, 104, 0.12);
 }
 
-/* Score Grid (0 to 10) */
+/* Score Grid (1 to 10) */
 .score-grid {
   display: grid;
-  grid-template-columns: repeat(11, minmax(0, 1fr));
+  grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 6px;
   margin-top: 10px;
 }
@@ -930,8 +930,8 @@ footer {
   }
 
   .score-grid {
-    grid-template-columns: repeat(11, minmax(0, 1fr));
-    gap: 3px;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
   }
 
   .score-btn {
