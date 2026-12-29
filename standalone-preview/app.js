@@ -299,10 +299,10 @@
       html += `
         <h2>${headlineHtml}</h2>
         <p class="muted">${descHtml}</p>
+        ${estimatedTime ? `<div class="intro-time-pill">⏱️ ${estimatedTime}</div>` : ""}
         <div class="benefit-card">
           <strong class="benefit-card-title">${benefitTitle}</strong>
           <div class="benefit-body">${benefitText}</div>
-          <span class="benefit-time">${estimatedTime}</span>
         </div>
       `;
     } else {

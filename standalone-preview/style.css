@@ -27,6 +27,8 @@ body {
   background-color: var(--bg-page);
   color: var(--text-main);
   line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: break-word;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -251,6 +253,21 @@ aside p {
   display: inline !important;
   font-weight: 700;
   color: #164e42;
+}
+
+.intro-time-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: #edf7f3;
+  border: 1px solid #cce7dd;
+  color: #087768;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.2px;
 }
 
 .benefit-card span.benefit-time,
