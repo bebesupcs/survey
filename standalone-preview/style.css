@@ -259,8 +259,8 @@ aside p {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 14px;
-  padding: 6px 13px;
+  margin: 18px 0 14px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: #edf7f3;
   border: 1px solid #cce7dd;
