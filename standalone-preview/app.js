@@ -746,7 +746,7 @@
       noticeItems.push(`
         <div class="success-notice-item">
           <span class="notice-ico">🎁</span>
-          <div>설문 참여 경품 추첨 결과는 입력해주신 연락처로 개별 안내드립니다.</div>
+          <div>설문 참여 경품 당첨자에 한해 입력해주신 연락처로 개별 안내드립니다.</div>
         </div>
       `);
     }
