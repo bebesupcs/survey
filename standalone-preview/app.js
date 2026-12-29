@@ -646,18 +646,18 @@
     window.scrollTo({ top: 0, behavior: "smooth" });
 
     // Send to Google Sheets immediately in background (non-blocking for instant UX)
+    const respId = `bebesup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    const gasUrl = "https://script.google.com/macros/s/AKfycbzRi-LZcXlrzGYtUaSzfOvYNwbSDku7kphfKX7smZXotDkEUhv_yFaB4v5NwaGfsqt-/exec";
     try {
-      const respId = `bebesup-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       const payload = {
         action: "submit",
         id: respId,
         submittedAt: new Date().toISOString(),
-        version: "20261228_v1",
+        version: "20261229_v2",
         answers: answers,
         questions: SURVEY_QUESTIONS
       };
       const payloadStr = JSON.stringify(payload);
-      const gasUrl = "https://script.google.com/macros/s/AKfycbzRi-LZcXlrzGYtUaSzfOvYNwbSDku7kphfKX7smZXotDkEUhv_yFaB4v5NwaGfsqt-/exec";
 
       if (location.hostname === "bebesup-survey.netlify.app") {
         fetch("/api/submit", {
@@ -769,7 +769,7 @@
 
         ${noticeItems.length > 0 ? `<div class="success-notice-box">${noticeItems.join("")}</div>` : ""}
 
-        <a class="promo-event-banner" href="https://bebesup.co.kr/supersale" target="_blank" rel="noopener noreferrer">
+        <a id="sooperday-promo-banner" class="promo-event-banner" href="https://bebesup.co.kr/supersale?utm_source=survey&utm_medium=banner&utm_campaign=sooperday_202612" target="_blank" rel="noopener noreferrer">
           <div class="promo-event-img-wrap">
             <img src="./sooper-sale-banner.jpg" alt="베베숲 숲퍼세일" />
           </div>
@@ -798,6 +798,32 @@
         </details>
       </div>
     `;
+
+    let bannerClickSent = false;
+    const promoBannerEl = document.getElementById("sooperday-promo-banner");
+    if (promoBannerEl) {
+      promoBannerEl.addEventListener("click", () => {
+        if (bannerClickSent) return;
+        bannerClickSent = true;
+        try {
+          const clickPayload = JSON.stringify({
+            action: "banner_click",
+            id: respId,
+            banner: "베베숲 숲퍼데이 (12/28~12/30)",
+            customerType: Array.isArray(answers.Q1) ? answers.Q1.join(", ") : "",
+            targetUrl: promoBannerEl.href,
+            clickedAt: new Date().toISOString()
+          });
+          fetch(gasUrl, {
+            method: "POST",
+            mode: "no-cors",
+            keepalive: true,
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: clickPayload
+          }).catch(() => {});
+        } catch (e) {}
+      });
+    }
 
     document.getElementById("reset-survey-btn").addEventListener("click", () => {
       if (confirm("정말로 답변을 초기화하고 처음부터 다시 작성하시겠습니까?")) {

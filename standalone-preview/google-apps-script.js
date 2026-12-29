@@ -6,19 +6,21 @@
 
 const SPREADSHEET_ID = '1chXyMf9FfRXaO4LZIzB2Vj4K89MuwzSvilsOHOMX82s';
 
-// 📌 통합 관리 5대 핵심 시트명
+// 📌 통합 관리 6대 핵심 시트명
 const EXEC_REPORT_SHEET = '📑 임원보고_요약리포트';
 const DASHBOARD_SHEET = '📊 베베숲_인사이트_대시보드';
 const INTERVIEW_SHEET = '🎙️ 1대1_심층인터뷰_대상자';
 const VOC_SHEET = '💬 고객_생생의견_VOC';
 const RAW_DATA_SHEET = '📋 전체_응답_데이터';
+const BANNER_CLICK_SHEET = '🔗 이벤트_배너_클릭로그';
 
 const ALLOWED_SHEETS = [
   EXEC_REPORT_SHEET,
   DASHBOARD_SHEET,
   INTERVIEW_SHEET,
   VOC_SHEET,
-  RAW_DATA_SHEET
+  RAW_DATA_SHEET,
+  BANNER_CLICK_SHEET
 ];
 
 // 테마별 브랜드 컬러 매핑 (6개 대주제)
@@ -1174,6 +1176,47 @@ function doPost(e) {
     const book = SpreadsheetApp.openById(SPREADSHEET_ID);
 
     if (data.action === 'ping') return json({ ok: true, spreadsheetId: book.getId() });
+
+    // 🔗 이벤트 배너 클릭 실시간 추적 (기존 설문 데이터에 영향 없이 별도 탭에 안전 기록)
+    if (data.action === 'banner_click') {
+      lock = LockService.getScriptLock();
+      lock.waitLock(10000);
+      const clickSheet = getOrCreate(book, BANNER_CLICK_SHEET);
+      if (clickSheet.getLastRow() === 0) {
+        clickSheet.setTabColor('#16A34A');
+        const cHeaders = ['No', '클릭일시 (KST)', '응답ID', '이벤트 배너명', '고객유형 (Q1)', '이동 URL', '총 클릭수', '배너 클릭률 (CTR)'];
+        clickSheet.getRange(1, 1, 1, cHeaders.length).setValues([cHeaders])
+          .setBackground('#002B11').setFontColor('#FFFFFF').setFontWeight('bold').setFontSize(10);
+        clickSheet.setFrozenRows(1);
+        clickSheet.setColumnWidth(1, 45);
+        clickSheet.setColumnWidth(2, 145);
+        clickSheet.setColumnWidth(3, 190);
+        clickSheet.setColumnWidth(4, 210);
+        clickSheet.setColumnWidth(5, 180);
+        clickSheet.setColumnWidth(6, 280);
+        clickSheet.setColumnWidth(7, 100);
+        clickSheet.setColumnWidth(8, 130);
+      }
+      // 동일 응답ID 중복 클릭 방지
+      const clickId = String(data.id || ('click-' + Date.now()));
+      if (clickSheet.getLastRow() > 1 && clickSheet.getRange(2, 3, clickSheet.getLastRow() - 1, 1).createTextFinder(clickId).matchEntireCell(true).findNext()) {
+        return json({ ok: true, duplicate: true });
+      }
+      const nextRow = Math.max(2, clickSheet.getLastRow() + 1);
+      const kstTime = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+      clickSheet.getRange(nextRow, 1, 1, 6).setValues([[
+        nextRow - 1,
+        kstTime,
+        safe(clickId),
+        safe(data.banner || '베베숲 숲퍼데이'),
+        safe(data.customerType || ''),
+        safe(data.targetUrl || 'https://bebesup.co.kr/supersale')
+      ]]);
+      // G2, H2에 실시간 누적 클릭수 & 클릭률(CTR) 자동 수식 유지
+      clickSheet.getRange('G2').setFormula('=COUNTA(C2:C)').setFontWeight('bold').setFontSize(12).setHorizontalAlignment('center');
+      clickSheet.getRange('H2').setFormula("=IFERROR(COUNTA(C2:C)/COUNTA('📋 전체_응답_데이터'!B2:B), 0)").setNumberFormat('0.0%').setFontWeight('bold').setFontSize(12).setHorizontalAlignment('center');
+      return json({ ok: true, tracked: 'banner_click' });
+    }
 
     if (data.action !== 'submit' || !data.id) {
       return json({ ok: false, error: 'Invalid payload' });
