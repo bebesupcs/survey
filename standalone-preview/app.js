@@ -747,6 +747,23 @@
         </p>
         ${!declinedAll ? `<p style="margin-top:16px; font-weight:700; color:var(--primary); font-size:15px;">🎁 설문 참여 경품 추첨 결과는 입력해주신 연락처로 개별 안내드립니다.</p>` : ""}
         ${interviewJoined ? `<p style="margin-top:8px; font-weight:700; color:#173a31; font-size:15px;">🎙️ 1:1 심층 인터뷰 대상자로 선정되실 경우, 별도로 연락드리겠습니다.<br/><span style="white-space:nowrap;">(프리미엄 선물 세트 3종 중 택1 증정)</span></p>` : ""}
+
+        <a class="promo-event-banner" href="https://bebesup.co.kr/supersale" target="_blank" rel="noopener noreferrer">
+          <div class="promo-event-img-wrap">
+            <img src="./sooper-sale-banner.jpg" alt="베베숲 숲퍼세일" />
+          </div>
+          <div class="promo-event-content">
+            <div class="promo-event-badge">🌿 이번 주 한정 특별 프로모션</div>
+            <h3 class="promo-event-title">베베숲 숲퍼데이 특가 이벤트</h3>
+            <div class="promo-event-benefits">
+              <span class="promo-benefit-pill">20% 할인</span>
+              <span class="promo-benefit-plus">+</span>
+              <span class="promo-benefit-pill">20% 적립</span>
+            </div>
+            <p class="promo-event-sub">설문에 참여해주신 고객님, 이번 주 베베숲 숲퍼데이의 특별한 더블 혜택도 함께 만나보세요!</p>
+            <span class="promo-event-cta">숲퍼데이 혜택 바로 보기 →</span>
+          </div>
+        </a>
         
         <div class="success-actions">
           <button type="button" class="btn secondary" id="reset-survey-btn">🔄 처음부터 다시 작성</button>
