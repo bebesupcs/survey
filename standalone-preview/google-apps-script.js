@@ -113,6 +113,73 @@ function refreshReportsOnly() {
 }
 
 /**
+ * 🇰🇷 [UTC 타임스탬프 → 한국시간(KST) 변환 헬퍼]
+ * ISO UTC 문자열(예: 2026-12-29T07:44:11.742Z)만 KST(yyyy-MM-dd HH:mm:ss)로 변환합니다.
+ */
+function toKstString(val) {
+  if (!val) return Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+  if (val instanceof Date) {
+    return Utilities.formatDate(val, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+  }
+  const s = String(val).trim();
+  if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+    }
+  }
+  return s;
+}
+
+/**
+ * 🕒 [기존 시트 전체 제출일시(UTC) → 한국시간(KST) 일괄 안전 변환]
+ * 이미 KST(yyyy-MM-dd HH:mm:ss)인 셀은 건드리지 않고, ISO UTC 문자열만 한국시간으로 일괄 변환합니다.
+ */
+function convertAllTimestampsToKST() {
+  const book = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const targets = [
+    { name: RAW_DATA_SHEET, col: 3 },       // C열: 제출일시
+    { name: INTERVIEW_SHEET, col: 2 },      // B열: 제출일시
+    { name: VOC_SHEET, col: 2 },            // B열: 제출일시
+    { name: BANNER_CLICK_SHEET, col: 2 }    // B열: 클릭일시 (KST)
+  ];
+
+  targets.forEach(t => {
+    const sheet = book.getSheetByName(t.name);
+    if (!sheet) return;
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+
+    const range = sheet.getRange(2, t.col, lastRow - 1, 1);
+    const values = range.getValues();
+    let changed = 0;
+
+    const updated = values.map(row => {
+      const orig = row[0];
+      if (orig instanceof Date) {
+        changed++;
+        return [Utilities.formatDate(orig, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss')];
+      }
+      const s = String(orig || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}T/.test(s)) {
+        const d = new Date(s);
+        if (!isNaN(d.getTime())) {
+          changed++;
+          return [Utilities.formatDate(d, 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss')];
+        }
+      }
+      return [orig];
+    });
+
+    if (changed > 0) {
+      range.setNumberFormat('@');
+      range.setValues(updated);
+    }
+    Logger.log(t.name + ' (총 ' + (lastRow - 1) + '행 중 ' + changed + '건 KST 변환 완료)');
+  });
+}
+
+/**
  * 📌 [사람이 읽기 쉬운 직관적 헤더 생성]
  * 질문당 1개 컬럼에 선택한 답변들을 깔끔한 콤마(,) 구분 텍스트로 저장
  */
@@ -1261,7 +1328,7 @@ function doPost(e) {
     const questions = Array.isArray(data.questions) && data.questions.length > 0 ? data.questions : surveyData.questions;
     const sections = surveyData.sections;
     const customerType = data.answers.Q13 || (Array.isArray(data.answers.Q1) ? data.answers.Q1.join(', ') : data.answers.Q1) || '';
-    const submittedAt = data.submittedAt || Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+    const submittedAt = toKstString(data.submittedAt);
 
     // 1. [📋 전체_응답_데이터] 사람이 읽기 쉬운 단일 행 조립
     const nextRowNo = Math.max(1, rawSheet.getLastRow());
